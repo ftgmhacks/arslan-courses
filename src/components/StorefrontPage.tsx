@@ -17,7 +17,6 @@ import {
 } from '../lib/firebase';
 import {
   PWAInstallHeaderButton,
-  PWADropdownPrompt,
   OfflineIndicator,
 } from './PWAInstallBanner';
 import { WhatsAppModal } from './WhatsAppModal';
@@ -102,7 +101,6 @@ const CourseCard: React.FC<CourseCardProps> = ({ course, index }) => {
 };
 
 export const StorefrontPage: React.FC = () => {
-  const [totalCoursesCount, setTotalCoursesCount] = useState<number>(0);
   const [pages, setPages] = useState<PageConfig[]>([{ number: 1, title: 'Page 1' }]);
   const [currentPage, setCurrentPage] = useState<number>(1);
 
@@ -170,7 +168,7 @@ export const StorefrontPage: React.FC = () => {
     };
   }, []);
 
-  // Load total live count + configured pages once on mount
+  // Load configured pages + silent count check for pagination
   useEffect(() => {
     let active = true;
 
@@ -180,7 +178,6 @@ export const StorefrontPage: React.FC = () => {
         fetchPagesConfig(),
       ]);
       if (!active) return;
-      setTotalCoursesCount(count);
 
       const minPagesFromCount = Math.max(1, Math.ceil(count / MAX_COURSES_PER_PAGE));
       const merged = [...configuredPages];
@@ -235,7 +232,6 @@ export const StorefrontPage: React.FC = () => {
       .then((all) => {
         if (!active) return;
         setSearchCache(all);
-        setTotalCoursesCount(all.length);
         setLoading(false);
       })
       .catch(() => {
@@ -320,9 +316,6 @@ export const StorefrontPage: React.FC = () => {
         </div>
       </header>
 
-      {/* 10-Second Slide-down Install App (APK) Prompt */}
-      <PWADropdownPrompt />
-
       {/* Pure Urdu Bismillah Calligraphy Banner Under Header */}
       <div className="max-w-6xl w-full mx-auto px-4 sm:px-6 pt-6 pb-2">
         <motion.div
@@ -363,10 +356,10 @@ export const StorefrontPage: React.FC = () => {
 
             <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight text-white leading-[1.08] max-w-4xl mx-auto text-balance mb-5">
               Explore{' '}
-              <span className="text-emerald-400 tabular-nums drop-shadow-[0_0_20px_rgba(74,222,128,0.35)]">
-                {totalCoursesCount}+
+              <span className="text-emerald-400 drop-shadow-[0_0_20px_rgba(74,222,128,0.35)]">
+                Free
               </span>{' '}
-              Plus Premium Courses
+              Premium Courses
             </h1>
 
             <p className="text-sm sm:text-base font-bold text-zinc-300 max-w-2xl mx-auto leading-relaxed mb-7">
@@ -590,18 +583,17 @@ export const StorefrontPage: React.FC = () => {
         </div>
       </footer>
 
-      {/* Bold Animated Floating Action Button (FAB) */}
+      {/* Circular Animated Floating Action Button (FAB) */}
       <motion.a
         href={whatsappHref}
         target="_blank"
         rel="noopener noreferrer"
         aria-label="Join WhatsApp Channel"
-        whileHover={{ scale: 1.06, y: -3 }}
-        whileTap={{ scale: 0.96 }}
-        className="fixed right-4 bottom-4 sm:right-6 sm:bottom-6 z-40 inline-flex items-center gap-2.5 px-4 py-3.5 sm:px-5 sm:py-4 rounded-2xl bg-gradient-to-r from-emerald-600 to-green-600 text-white font-black text-sm border-2 border-white/80 shadow-2xl shadow-emerald-950/35 hover:from-zinc-950 hover:to-zinc-900 transition-colors"
+        whileHover={{ scale: 1.08, y: -3 }}
+        whileTap={{ scale: 0.94 }}
+        className="fixed right-5 bottom-5 sm:right-7 sm:bottom-7 z-40 w-14 h-14 sm:w-16 sm:h-16 rounded-full flex items-center justify-center bg-gradient-to-br from-emerald-500 to-green-600 text-white border-2 border-white/85 shadow-2xl shadow-emerald-950/35 hover:from-zinc-950 hover:to-zinc-900 transition-colors"
       >
-        <i className="fa-brands fa-whatsapp text-2xl" />
-        <span className="hidden sm:inline">WhatsApp Channel</span>
+        <i className="fa-brands fa-whatsapp text-3xl sm:text-[34px]" />
       </motion.a>
 
       {/* Startup WhatsApp Channel Pop-up */}
