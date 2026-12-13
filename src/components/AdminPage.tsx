@@ -34,11 +34,13 @@ import {
   sortCoursesNewestFirst,
   fetchPagesConfig,
   savePagesConfig,
+  fetchPopularStripEnabled,
+  savePopularStripEnabled,
   type CourseItem,
   type PageConfig,
 } from '../lib/firebase';
 
-type AdminTab = 'courses' | 'pages' | 'popup' | 'security';
+type AdminTab = 'courses' | 'pages' | 'popular' | 'popup' | 'security';
 
 interface ToastState {
   id: number;
@@ -83,9 +85,16 @@ export const AdminPage: React.FC = () => {
   const [courseTitle, setCourseTitle] = useState('');
   const [courseDesc, setCourseDesc] = useState('');
   const [courseLink, setCourseLink] = useState('');
+  const [coursePopularLink, setCoursePopularLink] = useState('');
   const [coursePageNumber, setCoursePageNumber] = useState<number>(1);
+  const [courseIsPopular, setCourseIsPopular] = useState(false);
   const [savingCourse, setSavingCourse] = useState(false);
   const [previewBroken, setPreviewBroken] = useState(false);
+
+  // Popular Strip State
+  const [popularStripEnabled, setPopularStripEnabled] = useState(true);
+  const [togglingPopularId, setTogglingPopularId] = useState('');
+  const [popularLinkDrafts, setPopularLinkDrafts] = useState<Record<string, string>>({});
 
   // Delete Course Modal
   const [pendingDeleteCourse, setPendingDeleteCourse] = useState<CourseItem | null>(null);
@@ -156,6 +165,10 @@ export const AdminPage: React.FC = () => {
       setPages(loadedPages);
     });
 
+    fetchPopularStripEnabled().then((enabled) => {
+      setPopularStripEnabled(enabled);
+    });
+
     getDoc(doc(db, 'settings', 'popup'))
       .then((snap) => {
         if (snap.exists()) {
@@ -175,7 +188,7 @@ export const AdminPage: React.FC = () => {
     const map = new Map<number, number>();
     pages.forEach((p) => map.set(p.number, 0));
     courses.forEach((c) => {
-      const pNum = c.pageNumber ?? 1;
+      const pNum = Number(c.pageNumber ?? 1) || 1;
       map.set(pNum, (map.get(pNum) || 0) + 1);
     });
     return map;
@@ -184,7 +197,7 @@ export const AdminPage: React.FC = () => {
   const filteredCourses = useMemo(() => {
     const q = adminSearch.trim().toLowerCase();
     return courses.filter((c) => {
-      const cPage = c.pageNumber ?? 1;
+      const cPage = Number(c.pageNumber ?? 1) || 1;
       if (pageFilter !== 'all' && cPage !== pageFilter) return false;
       if (!q) return true;
       return (
@@ -215,6 +228,8 @@ export const AdminPage: React.FC = () => {
     setCourseTitle('');
     setCourseDesc('');
     setCourseLink('');
+    setCoursePopularLink('');
+    setCourseIsPopular(false);
     setPreviewBroken(false);
   };
 
@@ -222,11 +237,17 @@ export const AdminPage: React.FC = () => {
     e.preventDefault();
     const imgUrl = safeUrl(courseImageUrl);
     const linkUrl = safeUrl(courseLink);
+    const customPopularUrl = coursePopularLink.trim() ? safeUrl(coursePopularLink) : '';
     const title = courseTitle.trim();
     const desc = courseDesc.trim();
 
     if (!imgUrl || !linkUrl || !title) {
       showToast('Please enter valid URLs and a Course Title.', true);
+      return;
+    }
+
+    if (coursePopularLink.trim() && !customPopularUrl) {
+      showToast('Please enter a valid Popular Strip Click Link or leave it blank.', true);
       return;
     }
 
@@ -252,7 +273,9 @@ export const AdminPage: React.FC = () => {
           description: desc,
           imageUrl: imgUrl,
           courseLink: linkUrl,
+          popularLink: customPopularUrl,
           pageNumber: coursePageNumber,
+          isPopular: courseIsPopular,
           updatedAt: serverTimestamp(),
         });
         showToast('Course updated successfully!');
@@ -262,7 +285,9 @@ export const AdminPage: React.FC = () => {
           description: desc,
           imageUrl: imgUrl,
           courseLink: linkUrl,
+          popularLink: customPopularUrl,
           pageNumber: coursePageNumber,
+          isPopular: courseIsPopular,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
@@ -283,7 +308,9 @@ export const AdminPage: React.FC = () => {
     setCourseTitle(course.title || '');
     setCourseDesc(course.description || '');
     setCourseLink(course.courseLink || '');
-    setCoursePageNumber(course.pageNumber ?? 1);
+    setCoursePopularLink(course.popularLink || '');
+    setCoursePageNumber(Number(course.pageNumber ?? 1) || 1);
+    setCourseIsPopular(Boolean(course.isPopular));
     setPreviewBroken(false);
     setActiveTab('courses');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -381,6 +408,66 @@ export const AdminPage: React.FC = () => {
     } catch {
       setPopupEnabled(!nextState);
       showToast('Permission denied or save failed.', true);
+    }
+  };
+
+  const handleTogglePopularStrip = async (nextState: boolean) => {
+    setPopularStripEnabled(nextState);
+    try {
+      await savePopularStripEnabled(nextState);
+      showToast(
+        nextState
+          ? 'Most Popular Courses Strip turned ON!'
+          : 'Most Popular Courses Strip turned OFF!'
+      );
+    } catch {
+      setPopularStripEnabled(!nextState);
+      showToast('Permission denied or save failed.', true);
+    }
+  };
+
+  const handleToggleCoursePopular = async (course: CourseItem) => {
+    const nextPopular = !course.isPopular;
+    setTogglingPopularId(course.id);
+    try {
+      await updateDoc(doc(db, 'courses', course.id), {
+        isPopular: nextPopular,
+        updatedAt: serverTimestamp(),
+      });
+      showToast(
+        nextPopular
+          ? `"${course.title}" added to Most Popular Strip!`
+          : `"${course.title}" removed from Most Popular Strip.`
+      );
+    } catch {
+      showToast('Failed to update Popular status.', true);
+    } finally {
+      setTogglingPopularId('');
+    }
+  };
+
+  const handleSavePopularCourseLink = async (course: CourseItem) => {
+    const raw = (popularLinkDrafts[course.id] ?? course.popularLink ?? '').trim();
+    const cleaned = raw ? safeUrl(raw) : '';
+    if (raw && !cleaned) {
+      showToast('Please enter a valid URL or leave blank to use the course link.', true);
+      return;
+    }
+    setTogglingPopularId(course.id);
+    try {
+      await updateDoc(doc(db, 'courses', course.id), {
+        popularLink: cleaned,
+        updatedAt: serverTimestamp(),
+      });
+      showToast(
+        cleaned
+          ? `Click link saved for "${course.title}"!`
+          : `"${course.title}" now uses its default course link.`
+      );
+    } catch {
+      showToast('Failed to save click link.', true);
+    } finally {
+      setTogglingPopularId('');
     }
   };
 
@@ -603,10 +690,12 @@ export const AdminPage: React.FC = () => {
   const navItems: { id: AdminTab; label: string; icon: string }[] = [
     { id: 'courses', label: 'Courses', icon: 'fa-solid fa-table-cells-large' },
     { id: 'pages', label: 'Pages Manager', icon: 'fa-solid fa-layer-group' },
+    { id: 'popular', label: 'Popular Strip', icon: 'fa-solid fa-fire' },
     { id: 'popup', label: 'Pop-up & WhatsApp', icon: 'fa-brands fa-whatsapp' },
     { id: 'security', label: 'Email & Password', icon: 'fa-solid fa-shield-halved' },
   ];
 
+  const popularCoursesCount = courses.filter((c) => c.isPopular).length;
   const validPreviewUrl = safeUrl(courseImageUrl);
   const selectedPageCount = courseCountByPage.get(coursePageNumber) || 0;
   const editingTarget = editingCourseId
@@ -695,6 +784,17 @@ export const AdminPage: React.FC = () => {
               <span>Active Pages</span>
               <span className="font-display font-black text-base text-emerald-700 tabular-nums">
                 {pages.length}
+              </span>
+            </div>
+            <div className="h-px bg-zinc-200/70" />
+            <div className="flex items-center justify-between text-xs font-bold text-zinc-500">
+              <span>Popular Strip</span>
+              <span
+                className={`text-xs font-black ${
+                  popularStripEnabled ? 'text-emerald-700' : 'text-zinc-500'
+                }`}
+              >
+                {popularStripEnabled ? `On (${popularCoursesCount})` : 'Off'}
               </span>
             </div>
             <div className="h-px bg-zinc-200/70" />
@@ -872,6 +972,42 @@ export const AdminPage: React.FC = () => {
                       />
                     </div>
 
+                    {courseIsPopular && (
+                      <div>
+                        <label htmlFor="coursePopularLink" className="block text-xs font-extrabold text-zinc-800 mb-1.5">
+                          Popular Strip Click Link <span className="text-zinc-400 font-semibold">(Optional — defaults to Course Link)</span>
+                        </label>
+                        <input
+                          id="coursePopularLink"
+                          type="url"
+                          value={coursePopularLink}
+                          onChange={(e) => setCoursePopularLink(e.target.value)}
+                          placeholder="Leave blank to open Course Link when clicked"
+                          className="w-full px-3.5 py-2.5 rounded-xl border-2 border-zinc-200 bg-white text-sm font-bold text-zinc-950 focus:outline-none focus:border-emerald-600"
+                        />
+                      </div>
+                    )}
+
+                      <label className="flex items-center justify-between gap-3 rounded-xl border-2 border-zinc-200 bg-white px-4 py-3 cursor-pointer hover:border-emerald-500 transition-colors">
+                        <div className="flex items-center gap-2.5">
+                          <i className="fa-solid fa-fire text-emerald-600 text-base" />
+                          <div>
+                            <p className="text-xs font-black text-zinc-950">
+                              Feature in Most Popular Courses Strip
+                            </p>
+                            <p className="text-[11px] font-semibold text-zinc-500">
+                              Show this course thumbnail in the scrolling Popular Strip when enabled
+                            </p>
+                          </div>
+                        </div>
+                        <input
+                          type="checkbox"
+                          checked={courseIsPopular}
+                          onChange={(e) => setCourseIsPopular(e.target.checked)}
+                          className="w-5 h-5 accent-emerald-600 rounded cursor-pointer shrink-0"
+                        />
+                      </label>
+
                     <button
                       type="submit"
                       disabled={savingCourse || isTargetPageFull}
@@ -974,8 +1110,23 @@ export const AdminPage: React.FC = () => {
                             referrerPolicy="no-referrer"
                             className="w-full aspect-video rounded-xl object-cover bg-zinc-900 mb-3"
                           />
-                          <div className="text-[11px] font-black text-emerald-700 mb-1">
-                            Page {assignedPage}
+                          <div className="flex items-center justify-between gap-2 mb-1">
+                            <span className="text-[11px] font-black text-emerald-700">
+                              Page {assignedPage}
+                            </span>
+                            <button
+                              type="button"
+                              disabled={togglingPopularId === c.id}
+                              onClick={() => handleToggleCoursePopular(c)}
+                              className={`inline-flex items-center gap-1 text-[11px] font-black px-2 py-0.5 rounded-lg border transition-colors cursor-pointer ${
+                                c.isPopular
+                                  ? 'bg-emerald-50 border-emerald-300 text-emerald-700'
+                                  : 'bg-zinc-50 border-zinc-200 text-zinc-500 hover:text-zinc-900'
+                              }`}
+                            >
+                              <i className="fa-solid fa-fire" />
+                              <span>{c.isPopular ? 'Popular' : 'Set Popular'}</span>
+                            </button>
                           </div>
                           <h3 className="font-display text-sm font-black text-zinc-950 line-clamp-2 mb-1">
                             {c.title}
@@ -1120,7 +1271,167 @@ export const AdminPage: React.FC = () => {
             </motion.div>
           )}
 
-          {/* TAB 3: POPUP & WHATSAPP */}
+          {/* TAB 3: MOST POPULAR COURSES STRIP */}
+          {activeTab === 'popular' && (
+            <motion.div
+              key="tab-popular"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.2 }}
+              className="space-y-6"
+            >
+              <div className="glass-surface rounded-3xl p-6">
+                <div className="flex items-center justify-between gap-4 mb-5">
+                  <div>
+                    <h2 className="font-display text-xl font-black text-zinc-950">
+                      <i className="fa-solid fa-fire text-emerald-600 mr-2" />
+                      Most Popular Courses Strip
+                    </h2>
+                    <p className="text-xs sm:text-sm font-bold text-zinc-500">
+                      When ON, the selected courses play as an animated image strip below the hero.
+                      When OFF, nothing is shown on the storefront.
+                    </p>
+                  </div>
+                  <span
+                    className={`inline-flex items-center gap-1.5 text-xs font-black shrink-0 ${
+                      popularStripEnabled ? 'text-emerald-700' : 'text-zinc-500'
+                    }`}
+                  >
+                    <i
+                      className={`fa-solid ${
+                        popularStripEnabled ? 'fa-circle-check' : 'fa-circle-xmark'
+                      }`}
+                    />
+                    <span>{popularStripEnabled ? 'ON' : 'OFF'}</span>
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between gap-4 rounded-2xl border-2 border-zinc-200 bg-white p-4 mb-6">
+                  <div>
+                    <p className="text-sm font-black text-zinc-950">
+                      Show Most Popular Courses Strip on Storefront
+                    </p>
+                    <p className="text-xs font-bold text-zinc-500">
+                      {popularStripEnabled
+                        ? `Playing ${popularCoursesCount} popular course image${
+                            popularCoursesCount === 1 ? '' : 's'
+                          } in the animated marquee strip.`
+                        : 'Strip is completely hidden from visitors.'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={popularStripEnabled}
+                    onClick={() => handleTogglePopularStrip(!popularStripEnabled)}
+                    className={`relative w-14 h-8 rounded-full transition-colors cursor-pointer shrink-0 ${
+                      popularStripEnabled ? 'bg-emerald-600' : 'bg-zinc-300'
+                    }`}
+                  >
+                    <span
+                      className={`absolute top-1 left-1 w-6 h-6 rounded-full bg-white shadow transition-transform ${
+                        popularStripEnabled ? 'translate-x-6' : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="font-display text-base font-black text-zinc-950">
+                    Select Courses for Strip ({popularCoursesCount} Selected)
+                  </h3>
+                  <span className="text-xs font-bold text-zinc-500">
+                    Click any course card to include or remove
+                  </span>
+                </div>
+
+                {coursesLoading ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {[1, 2, 3].map((n) => (
+                      <div key={n} className="aspect-video rounded-2xl skeleton-shimmer" />
+                    ))}
+                  </div>
+                ) : courses.length === 0 ? (
+                  <div className="py-10 text-center text-sm font-bold text-zinc-500">
+                    No courses uploaded yet. Add courses first to mark them as Popular.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {courses.map((c) => {
+                      const active = Boolean(c.isPopular);
+                      const busy = togglingPopularId === c.id;
+                      const draftLink = popularLinkDrafts[c.id] ?? c.popularLink ?? '';
+                      return (
+                        <div
+                          key={c.id}
+                          className={`rounded-2xl border-2 p-3 transition-all flex flex-col gap-2.5 ${
+                            active
+                              ? 'border-emerald-600 bg-emerald-50/70 shadow-md'
+                              : 'border-zinc-200 bg-white hover:border-zinc-400'
+                          } ${busy ? 'opacity-60' : ''}`}
+                        >
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => handleToggleCoursePopular(c)}
+                            className="text-left cursor-pointer w-full"
+                          >
+                            <div className="relative w-full aspect-video rounded-xl overflow-hidden bg-zinc-900 mb-2.5">
+                              <img
+                                src={safeUrl(c.imageUrl)}
+                                alt={c.title}
+                                referrerPolicy="no-referrer"
+                                className="w-full h-full object-cover"
+                              />
+                              <span
+                                className={`absolute top-2 right-2 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-black shadow ${
+                                  active
+                                    ? 'bg-emerald-600 text-white'
+                                    : 'bg-zinc-950/75 text-zinc-200'
+                                }`}
+                              >
+                                <i className={`fa-solid ${active ? 'fa-check' : 'fa-plus'}`} />
+                                <span>{active ? 'In Strip' : 'Add'}</span>
+                              </span>
+                            </div>
+                            <p className="font-display text-xs sm:text-sm font-black text-zinc-950 line-clamp-1">
+                              {c.title}
+                            </p>
+                          </button>
+
+                          <div className="flex items-center gap-1.5 pt-1 border-t border-zinc-200/70">
+                            <input
+                              type="url"
+                              value={draftLink}
+                              onChange={(e) =>
+                                setPopularLinkDrafts((prev) => ({
+                                  ...prev,
+                                  [c.id]: e.target.value,
+                                }))
+                              }
+                              placeholder={c.courseLink || 'Click link URL...'}
+                              aria-label={`Click link for ${c.title}`}
+                              className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-zinc-200 bg-white text-[11px] font-bold text-zinc-900 focus:outline-none focus:border-emerald-600"
+                            />
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => handleSavePopularCourseLink(c)}
+                              className="px-2.5 py-1.5 rounded-lg bg-zinc-950 text-white text-[11px] font-black hover:bg-emerald-600 transition-colors cursor-pointer shrink-0"
+                            >
+                              Save
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </motion.div>
+          )}
+
+          {/* TAB 4: POPUP & WHATSAPP */}
           {activeTab === 'popup' && (
             <motion.div
               key="tab-popup"

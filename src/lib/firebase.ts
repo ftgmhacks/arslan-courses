@@ -51,9 +51,11 @@ export interface CourseItem {
   description?: string;
   imageUrl: string;
   courseLink: string;
-  pageNumber?: number;
-  createdAt?: { toMillis?: () => number } | null;
-  updatedAt?: { toMillis?: () => number } | null;
+  pageNumber?: number | string;
+  isPopular?: boolean;
+  popularLink?: string;
+  createdAt?: { toMillis?: () => number; seconds?: number } | number | string | null;
+  updatedAt?: { toMillis?: () => number; seconds?: number } | number | string | null;
 }
 
 export interface PageConfig {
@@ -66,6 +68,7 @@ export interface PopupSettings {
   title: string;
   description: string;
   whatsappLink: string;
+  popularStripEnabled?: boolean;
 }
 
 export const DEFAULT_POPUP_SETTINGS: PopupSettings = {
@@ -84,10 +87,26 @@ export function safeUrl(url?: string | null): string {
   return '';
 }
 
-export function getTimestampMillis(item: { createdAt?: { toMillis?: () => number } | null }): number {
-  return item.createdAt && typeof item.createdAt.toMillis === 'function'
-    ? item.createdAt.toMillis()
-    : 0;
+function parseAnyTimestamp(val: unknown): number {
+  if (!val) return 0;
+  if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
+  if (typeof val === 'string') {
+    const parsed = Date.parse(val);
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+  if (typeof val === 'object') {
+    const obj = val as { toMillis?: () => number; seconds?: number };
+    if (typeof obj.toMillis === 'function') return obj.toMillis();
+    if (typeof obj.seconds === 'number') return obj.seconds * 1000;
+  }
+  return 0;
+}
+
+export function getTimestampMillis(item: {
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}): number {
+  return parseAnyTimestamp(item.createdAt) || parseAnyTimestamp(item.updatedAt);
 }
 
 export function sortCoursesNewestFirst(items: CourseItem[]): CourseItem[] {
@@ -99,8 +118,12 @@ export async function fetchTotalCourseCount(): Promise<number> {
     const snap = await getCountFromServer(collection(db, 'courses'));
     return snap.data().count;
   } catch {
-    const snap = await getDocs(collection(db, 'courses'));
-    return snap.size;
+    try {
+      const snap = await getDocs(collection(db, 'courses'));
+      return snap.size;
+    } catch {
+      return 0;
+    }
   }
 }
 
@@ -153,22 +176,25 @@ export async function savePagesConfig(pages: PageConfig[]): Promise<void> {
   }
 }
 
+function normalizeCoursePageNumber(raw: unknown): number | null {
+  if (raw === undefined || raw === null || raw === '') return null;
+  const num = Number(raw);
+  return Number.isFinite(num) && num >= 1 ? num : null;
+}
+
 /**
  * Fetches at most MAX_COURSES_PER_PAGE (10) courses for a specific page on startup/page switch.
- * Uses single-field Firestore queries only (no undeployed composite indexes required)
- * while seamlessly supporting both legacy un-paged courses and page-assigned courses.
+ * Uses single-field Firestore queries first for speed, with a direct collection fallback so
+ * courses missing `createdAt` or having string `pageNumber` always render reliably.
  */
 export async function fetchCoursesForPage(pageNumber: number): Promise<CourseItem[]> {
   const byId = new Map<string, CourseItem>();
+  let legacyScanFailed = false;
 
-  // 1. Fetch courses explicitly assigned to this page (limit 10)
+  // 1. Fetch courses explicitly assigned to this page
   try {
     const explicitSnap = await getDocs(
-      query(
-        collection(db, 'courses'),
-        where('pageNumber', '==', pageNumber),
-        limit(MAX_COURSES_PER_PAGE)
-      )
+      query(collection(db, 'courses'), where('pageNumber', '==', pageNumber))
     );
     explicitSnap.forEach((docSnap) => {
       byId.set(docSnap.id, { id: docSnap.id, ...(docSnap.data() as Omit<CourseItem, 'id'>) });
@@ -179,43 +205,79 @@ export async function fetchCoursesForPage(pageNumber: number): Promise<CourseIte
 
   // 2. If under 10 courses, fill remaining slots from legacy un-paged courses (pageNumber == null)
   if (byId.size < MAX_COURSES_PER_PAGE) {
-    const legacyTargetOffset = (pageNumber - 1) * MAX_COURSES_PER_PAGE;
-    let legacyCollectedBeforeTarget = 0;
-    let cursor: QueryDocumentSnapshot<DocumentData> | null = null;
-    let exhausted = false;
+    try {
+      const legacyTargetOffset = (pageNumber - 1) * MAX_COURSES_PER_PAGE;
+      let legacyCollectedBeforeTarget = 0;
+      let cursor: QueryDocumentSnapshot<DocumentData> | null = null;
+      let exhausted = false;
 
-    while (byId.size < MAX_COURSES_PER_PAGE && !exhausted) {
-      const batchQuery: Query<DocumentData> = cursor
-        ? query(
-            collection(db, 'courses'),
-            orderBy('createdAt', 'desc'),
-            startAfter(cursor),
-            limit(MAX_COURSES_PER_PAGE)
-          )
-        : query(collection(db, 'courses'), orderBy('createdAt', 'desc'), limit(MAX_COURSES_PER_PAGE));
+      while (byId.size < MAX_COURSES_PER_PAGE && !exhausted) {
+        const batchQuery: Query<DocumentData> = cursor
+          ? query(
+              collection(db, 'courses'),
+              orderBy('createdAt', 'desc'),
+              startAfter(cursor),
+              limit(MAX_COURSES_PER_PAGE)
+            )
+          : query(collection(db, 'courses'), orderBy('createdAt', 'desc'), limit(MAX_COURSES_PER_PAGE));
 
-      const batchSnap: QuerySnapshot<DocumentData> = await getDocs(batchQuery);
-      if (batchSnap.empty) {
-        exhausted = true;
-        break;
-      }
-
-      batchSnap.forEach((docSnap: QueryDocumentSnapshot<DocumentData>) => {
-        const data = docSnap.data() as Omit<CourseItem, 'id'>;
-        if (data.pageNumber === undefined || data.pageNumber === null) {
-          if (legacyCollectedBeforeTarget < legacyTargetOffset) {
-            legacyCollectedBeforeTarget += 1;
-          } else if (byId.size < MAX_COURSES_PER_PAGE && !byId.has(docSnap.id)) {
-            byId.set(docSnap.id, { id: docSnap.id, ...data });
-          }
+        const batchSnap: QuerySnapshot<DocumentData> = await getDocs(batchQuery);
+        if (batchSnap.empty) {
+          exhausted = true;
+          break;
         }
+
+        batchSnap.forEach((docSnap: QueryDocumentSnapshot<DocumentData>) => {
+          const data = docSnap.data() as Omit<CourseItem, 'id'>;
+          if (normalizeCoursePageNumber(data.pageNumber) === null) {
+            if (legacyCollectedBeforeTarget < legacyTargetOffset) {
+              legacyCollectedBeforeTarget += 1;
+            } else if (byId.size < MAX_COURSES_PER_PAGE && !byId.has(docSnap.id)) {
+              byId.set(docSnap.id, { id: docSnap.id, ...data });
+            }
+          }
+        });
+
+        if (batchSnap.docs.length < MAX_COURSES_PER_PAGE) {
+          exhausted = true;
+        } else {
+          cursor = batchSnap.docs[batchSnap.docs.length - 1];
+        }
+      }
+    } catch (err) {
+      console.warn('Ordered legacy scan failed, using full fallback:', err);
+      legacyScanFailed = true;
+    }
+  }
+
+  // 3. Universal safety fallback: covers courses without `createdAt` or string `pageNumber`
+  if (byId.size === 0 || legacyScanFailed) {
+    try {
+      const allSnap = await getDocs(collection(db, 'courses'));
+      const allCourses: CourseItem[] = [];
+      allSnap.forEach((docSnap) => {
+        allCourses.push({ id: docSnap.id, ...(docSnap.data() as Omit<CourseItem, 'id'>) });
+      });
+      const sorted = sortCoursesNewestFirst(allCourses);
+
+      const explicitMatches = sorted.filter(
+        (c) => normalizeCoursePageNumber(c.pageNumber) === pageNumber
+      );
+      explicitMatches.forEach((c) => {
+        if (!byId.has(c.id)) byId.set(c.id, c);
       });
 
-      if (batchSnap.docs.length < MAX_COURSES_PER_PAGE) {
-        exhausted = true;
-      } else {
-        cursor = batchSnap.docs[batchSnap.docs.length - 1];
+      if (byId.size < MAX_COURSES_PER_PAGE) {
+        const unpaged = sorted.filter((c) => normalizeCoursePageNumber(c.pageNumber) === null);
+        const startIdx = (pageNumber - 1) * MAX_COURSES_PER_PAGE;
+        const slice = unpaged.slice(startIdx, startIdx + (MAX_COURSES_PER_PAGE - byId.size));
+        slice.forEach((c) => {
+          if (!byId.has(c.id)) byId.set(c.id, c);
+        });
       }
+    } catch (err) {
+      console.error('Direct courses fetch failed:', err);
+      if (byId.size === 0) throw err;
     }
   }
 
@@ -230,3 +292,60 @@ export async function fetchAllCoursesForSearch(): Promise<CourseItem[]> {
   });
   return sortCoursesNewestFirst(items);
 }
+
+export async function fetchPopularStripEnabled(): Promise<boolean> {
+  try {
+    const popDoc = await getDoc(doc(db, 'settings', 'popular'));
+    if (popDoc.exists() && typeof popDoc.data()?.enabled === 'boolean') {
+      return popDoc.data()!.enabled;
+    }
+  } catch {
+    // Fallback to settings/popup
+  }
+
+  try {
+    const popupDoc = await getDoc(doc(db, 'settings', 'popup'));
+    if (popupDoc.exists() && typeof popupDoc.data()?.popularStripEnabled === 'boolean') {
+      return popupDoc.data()!.popularStripEnabled;
+    }
+  } catch {
+    // Default true (renders only when popular courses exist)
+  }
+
+  return true;
+}
+
+export async function savePopularStripEnabled(enabled: boolean): Promise<void> {
+  try {
+    await setDoc(
+      doc(db, 'settings', 'popular'),
+      { enabled, updatedAt: serverTimestamp() },
+      { merge: true }
+    );
+  } catch {
+    await setDoc(
+      doc(db, 'settings', 'popup'),
+      { popularStripEnabled: enabled, updatedAt: serverTimestamp() },
+      { merge: true }
+    );
+  }
+}
+
+export async function fetchPopularCourses(): Promise<CourseItem[]> {
+  try {
+    const snap = await getDocs(query(collection(db, 'courses'), where('isPopular', '==', true)));
+    const items: CourseItem[] = [];
+    snap.forEach((docSnap) => {
+      items.push({ id: docSnap.id, ...(docSnap.data() as Omit<CourseItem, 'id'>) });
+    });
+    return sortCoursesNewestFirst(items);
+  } catch {
+    try {
+      const all = await fetchAllCoursesForSearch();
+      return all.filter((c) => Boolean(c.isPopular));
+    } catch {
+      return [];
+    }
+  }
+}
+

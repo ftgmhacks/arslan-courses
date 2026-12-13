@@ -2,15 +2,16 @@
 
 @layer base {
   :root {
-    --font-display: 'Outfit', 'Plus Jakarta Sans', -apple-system, sans-serif;
-    --font-body: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    --primary-dark: #099e4b;
+    --font-display: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-body: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
     --font-urdu: 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', serif;
   }
 
   body {
     font-family: var(--font-body);
-    background-color: #eef3ef;
-    color: #09090b;
+    background-color: #f3f7f4;
+    color: #061f10;
     overflow-x: hidden;
   }
 }
@@ -27,39 +28,28 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Rich multi-layered glassmorphism */
+/* Glassmorphism surfaces */
 .glass-surface {
-  background: rgba(255, 255, 255, 0.78);
+  background: rgba(255, 255, 255, 0.84);
   backdrop-filter: blur(22px);
   -webkit-backdrop-filter: blur(22px);
-  border: 1.5px solid rgba(255, 255, 255, 0.92);
+  border: 1.5px solid rgba(255, 255, 255, 0.94);
   box-shadow:
-    0 14px 40px -12px rgba(6, 24, 15, 0.12),
-    0 2px 10px -2px rgba(22, 163, 74, 0.06),
-    inset 0 1px 0 rgba(255, 255, 255, 0.95);
-}
-
-.glass-dark {
-  background: linear-gradient(135deg, rgba(9, 19, 14, 0.96) 0%, rgba(12, 34, 23, 0.95) 55%, rgba(9, 14, 12, 0.98) 100%);
-  backdrop-filter: blur(22px);
-  -webkit-backdrop-filter: blur(22px);
-  border: 1.5px solid rgba(74, 222, 128, 0.24);
-  box-shadow:
-    0 24px 60px -15px rgba(6, 24, 15, 0.42),
-    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    0 14px 40px -12px rgba(6, 31, 16, 0.1),
+    0 2px 10px -2px rgba(9, 158, 75, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
 }
 
 .glass-header {
-  background: rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(22px);
   -webkit-backdrop-filter: blur(22px);
-  border-bottom: 2px solid rgba(22, 163, 74, 0.18);
-  box-shadow: 0 6px 24px -8px rgba(10, 20, 15, 0.08);
+  border-bottom: 2px solid rgba(11, 193, 92, 0.2);
+  box-shadow: 0 6px 24px -8px rgba(6, 31, 16, 0.08);
 }
 
-/* Subtle dot pattern background */
 .bg-grid-dots {
-  background-image: radial-gradient(rgba(22, 163, 74, 0.14) 1.2px, transparent 1.2px);
+  background-image: radial-gradient(rgba(11, 193, 92, 0.14) 1.2px, transparent 1.2px);
   background-size: 26px 26px;
 }
 
@@ -84,8 +74,307 @@
   animation: shimmerSlide 1.35s ease-in-out infinite;
 }
 
+/* Most Popular Courses continuous marquee strip */
+@keyframes marqueeScroll {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.popular-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: marqueeScroll 28s linear infinite;
+}
+
+.popular-marquee-wrap:hover .popular-marquee-track,
+.popular-marquee-wrap:focus-within .popular-marquee-track {
+  animation-play-state: paused;
+}
+
+.popular-marquee-track a,
+.popular-marquee-track button {
+  pointer-events: auto;
+}
+
+/* ===================================================
+   3D Orbiting Footer Showcase (from spin-3d.html)
+   =================================================== */
+@keyframes floaty {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-9px); }
+}
+
+@keyframes bob {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -10px; }
+}
+
+@keyframes spinY {
+  from { transform: rotateY(0deg); }
+  to { transform: rotateY(360deg); }
+}
+
+@keyframes counterY {
+  from { transform: rotateY(0deg); }
+  to { transform: rotateY(-360deg); }
+}
+
+@keyframes gradMove {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+
+.showcase,
+.showcase * {
+  box-sizing: border-box;
+}
+
+.showcase {
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  position: relative;
+  overflow: hidden;
+  padding: 2.5rem 1.4rem 1.5rem;
+  border-radius: 28px;
+  text-align: center;
+  color: #fff;
+  background:
+    radial-gradient(520px 320px at 50% 55%, rgba(11, 193, 92, 0.34), transparent 65%),
+    radial-gradient(420px 280px at 0% 0%, rgba(13, 191, 161, 0.22), transparent 65%),
+    linear-gradient(135deg, #061f10 0%, #0c331c 55%, #0f4a2a 100%);
+  border: 1px solid rgba(11, 193, 92, 0.28);
+  box-shadow: 0 30px 60px -26px rgba(6, 31, 16, 0.7);
+}
+
+.showcase::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0.5;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+  background-size: 38px 38px;
+  -webkit-mask-image: radial-gradient(circle at 50% 60%, #000, transparent 75%);
+  mask-image: radial-gradient(circle at 50% 60%, #000, transparent 75%);
+}
+
+.showcase > * {
+  position: relative;
+  z-index: 1;
+}
+
+.sc-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.9rem;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  backdrop-filter: blur(6px);
+}
+
+.sc-badge i {
+  color: #3ee88a;
+}
+
+.sc-title {
+  font-size: clamp(1.6rem, 3.6vw, 2.4rem);
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  margin: 0.9rem 0 0.4rem;
+}
+
+.grad-text {
+  background: linear-gradient(90deg, #3ee88a, #22d3ee, #a3e635, #3ee88a);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: gradMove 5s linear infinite;
+}
+
+.grad-text-dark {
+  background: linear-gradient(90deg, #099e4b, #0bc15c, #0d9488, #099e4b);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: gradMove 5s linear infinite;
+}
+
+.sc-sub {
+  color: rgba(238, 247, 243, 0.82);
+  max-width: 540px;
+  margin: 0 auto;
+  font-size: 0.95rem;
+  font-weight: 500;
+}
+
+.scene {
+  --r: 150px;
+  --tilt: -20deg;
+  position: relative;
+  max-width: 480px;
+  height: 360px;
+  margin: 0.4rem auto 0;
+  perspective: 1000px;
+}
+
+.scene-inner {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transition: transform 0.25s ease;
+}
+
+.core {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 118px;
+  height: 118px;
+  margin: -59px 0 0 -59px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 28%, #ffffff, #d9f5e5 45%, #9fe7bd 100%);
+  display: grid;
+  place-items: center;
+  animation: bob 4s ease-in-out infinite;
+  box-shadow:
+    0 0 0 8px rgba(255, 255, 255, 0.1),
+    0 0 60px 8px rgba(62, 232, 138, 0.55),
+    inset -10px -14px 22px rgba(11, 193, 92, 0.35);
+}
+
+.core img {
+  width: 82px;
+  height: 82px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.ring-tilt {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--tilt));
+}
+
+.ring {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform-style: preserve-3d;
+  animation: spinY 26s linear infinite;
+}
+
+.orbit {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  border-radius: 50%;
+  border: 1.5px dashed rgba(62, 232, 138, 0.4);
+  transform: rotateX(90deg);
+  pointer-events: none;
+}
+
+.orbit.o1 {
+  width: calc(var(--r) * 2);
+  height: calc(var(--r) * 2);
+  margin: calc(var(--r) * -1) 0 0 calc(var(--r) * -1);
+}
+
+.orbit.o2 {
+  width: calc(var(--r) * 2.7);
+  height: calc(var(--r) * 2.7);
+  margin: calc(var(--r) * -1.35) 0 0 calc(var(--r) * -1.35);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.chip3d {
+  position: absolute;
+  left: -26px;
+  top: -26px;
+  width: 52px;
+  height: 52px;
+  transform-style: preserve-3d;
+  transform: rotateY(calc(var(--i) * 45deg)) translateZ(var(--r));
+}
+
+.chip3d .c1 {
+  width: 52px;
+  height: 52px;
+  transform-style: preserve-3d;
+  animation: counterY 26s linear infinite;
+}
+
+.chip3d .c2 {
+  width: 52px;
+  height: 52px;
+  border-radius: 17px;
+  display: grid;
+  place-items: center;
+  font-size: 1.38rem;
+  color: #fff;
+  transform: rotateY(calc(var(--i) * -45deg)) rotateX(calc(var(--tilt) * -1));
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -9px 13px rgba(0, 0, 0, 0.22),
+    0 20px 28px -10px rgba(0, 0, 0, 0.7);
+}
+
+.float-bubble {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 1.05rem;
+  color: #3ee88a;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  backdrop-filter: blur(8px);
+  animation: floaty 4.5s ease-in-out infinite;
+  z-index: 5;
+}
+
+.float-bubble.b1 { left: 4%; top: 12%; }
+.float-bubble.b2 { right: 6%; top: 6%; animation-delay: -1.5s; }
+.float-bubble.b3 { right: 10%; bottom: 10%; animation-delay: -3s; }
+.float-bubble.b4 { left: 8%; bottom: 14%; animation-delay: -2.2s; }
+
+@media (max-width: 600px) {
+  .scene { --r: 112px; height: 300px; }
+  .core { width: 96px; height: 96px; margin: -48px 0 0 -48px; }
+  .core img { width: 68px; height: 68px; }
+  .chip3d, .chip3d .c1, .chip3d .c2 { width: 44px; height: 44px; }
+  .chip3d { left: -22px; top: -22px; }
+  .chip3d .c2 { font-size: 1.15rem; border-radius: 14px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .skeleton-shimmer {
-    animation: none;
+  .skeleton-shimmer,
+  .popular-marquee-track,
+  .showcase *,
+  .showcase *::before,
+  .showcase *::after {
+    animation: none !important;
+    transition: none !important;
   }
 }
