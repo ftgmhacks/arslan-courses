@@ -7,6 +7,9 @@ import {
   DEFAULT_WHATSAPP_LINK,
   MAX_COURSES_PER_PAGE,
   safeUrl,
+  getCourseShareUrl,
+  findCourseBySlug,
+  resolveCoursePageNumber,
   fetchTotalCourseCount,
   fetchPagesConfig,
   fetchCoursesForPage,
@@ -38,22 +41,48 @@ const CourseSkeletonCard: React.FC = () => (
   </div>
 );
 
+function extractCourseSlugFromPath(pathname: string): string {
+  const clean = pathname.replace(/^\/+|\/+$/g, '');
+  if (!clean) return '';
+  const lower = clean.toLowerCase();
+  if (
+    lower === 'index.html' ||
+    lower === 'user.html' ||
+    lower === 'admin' ||
+    lower === 'admin.html'
+  ) {
+    return '';
+  }
+  try {
+    return decodeURIComponent(clean).toLowerCase();
+  } catch {
+    return lower;
+  }
+}
+
 interface CourseCardProps {
   course: CourseItem;
   index: number;
+  highlighted?: boolean;
+  onShare: (course: CourseItem) => void;
 }
 
-const CourseCard: React.FC<CourseCardProps> = ({ course, index }) => {
+const CourseCard: React.FC<CourseCardProps> = ({ course, index, highlighted, onShare }) => {
   const [imgError, setImgError] = useState(false);
   const validImg = safeUrl(course.imageUrl);
   const validCourseLink = safeUrl(course.courseLink) || '#';
 
   return (
     <motion.article
+      id={`course-${course.id}`}
       initial={{ opacity: 0, y: 18 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.28, delay: Math.min(index * 0.045, 0.28), ease: [0.16, 1, 0.3, 1] }}
-      className="group glass-surface rounded-3xl p-4 flex flex-col transition-all duration-200 hover:-translate-y-1.5 hover:shadow-2xl hover:border-emerald-400"
+      className={`group glass-surface rounded-3xl p-4 flex flex-col transition-all duration-300 hover:-translate-y-1.5 hover:shadow-2xl ${
+        highlighted
+          ? 'ring-4 ring-[#0bc15c] border-[#099e4b] shadow-2xl shadow-emerald-600/25'
+          : 'hover:border-emerald-400'
+      }`}
     >
       <a
         href={validCourseLink}
@@ -92,17 +121,28 @@ const CourseCard: React.FC<CourseCardProps> = ({ course, index }) => {
           </p>
         )}
 
-        <div className="mt-auto pt-2">
+        <div className="mt-auto pt-2 flex items-center gap-2.5">
           <a
             href={validCourseLink}
             target="_blank"
             rel="noopener noreferrer"
-            className="w-full inline-flex items-center justify-center gap-2.5 py-3.5 px-5 rounded-2xl bg-[#061f10] text-white font-black text-sm sm:text-base hover:bg-gradient-to-r hover:from-[#099e4b] hover:to-[#0bc15c] transition-all shadow-md"
+            className="flex-1 inline-flex items-center justify-center gap-2 py-3.5 px-4 rounded-2xl bg-[#061f10] text-white font-black text-sm sm:text-base hover:bg-gradient-to-r hover:from-[#099e4b] hover:to-[#0bc15c] transition-all shadow-md whitespace-nowrap"
           >
             <i className="fa-solid fa-bolt text-[#3ee88a] group-hover:text-white transition-colors" />
             <span>Get Course Now</span>
             <i className="fa-solid fa-arrow-right text-sm transition-transform duration-200 group-hover:translate-x-1" />
           </a>
+
+          <button
+            type="button"
+            onClick={() => onShare(course)}
+            aria-label={`Share ${course.title || 'course'}`}
+            title="Share Course Link"
+            className="shrink-0 inline-flex items-center justify-center gap-1.5 h-[52px] px-4 rounded-2xl border-2 border-emerald-200 bg-white text-[#061f10] font-black text-sm hover:border-[#099e4b] hover:bg-[#099e4b] hover:text-white transition-all shadow-sm cursor-pointer"
+          >
+            <i className="fa-solid fa-share-nodes text-base" />
+            <span className="hidden sm:inline">Share</span>
+          </button>
         </div>
       </div>
     </motion.article>
@@ -126,6 +166,11 @@ export const StorefrontPage: React.FC = () => {
   const [popupSettings, setPopupSettings] = useState<PopupSettings>(DEFAULT_POPUP_SETTINGS);
   const [popupOpen, setPopupOpen] = useState<boolean>(false);
   const [showFabBubble, setShowFabBubble] = useState<boolean>(false);
+  const [shareModalCourse, setShareModalCourse] = useState<CourseItem | null>(null);
+  const [copiedShareLink, setCopiedShareLink] = useState<boolean>(false);
+  const [pinnedDeepLinkCourse, setPinnedDeepLinkCourse] = useState<CourseItem | null>(null);
+  const [highlightedCourseId, setHighlightedCourseId] = useState<string>('');
+  const pendingScrollIdRef = useRef<string>('');
   const popupDismissedRef = useRef<boolean>(false);
 
   const coursesSectionRef = useRef<HTMLElement | null>(null);
@@ -332,6 +377,34 @@ export const StorefrontPage: React.FC = () => {
     };
   }, [currentPage]);
 
+  // Resolve shared course deep link (e.g. arslancourses.cv/ads-course) on initial load
+  useEffect(() => {
+    const targetSlug = extractCourseSlugFromPath(window.location.pathname);
+    if (!targetSlug) return;
+
+    let active = true;
+    fetchAllCoursesForSearch()
+      .then((all) => {
+        if (!active) return;
+        setSearchCache(all);
+        const matched = findCourseBySlug(all, targetSlug);
+        if (!matched) return;
+
+        const targetPage = resolveCoursePageNumber(matched, all);
+        setPinnedDeepLinkCourse(matched);
+        setHighlightedCourseId(matched.id);
+        pendingScrollIdRef.current = matched.id;
+        setCurrentPage(targetPage);
+      })
+      .catch((err) => {
+        console.warn('Deep-link course lookup warning:', err);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
   // Lazy-load all courses only when searching
   useEffect(() => {
     const q = searchQuery.trim();
@@ -359,14 +432,44 @@ export const StorefrontPage: React.FC = () => {
   const trimmedQuery = searchQuery.trim().toLowerCase();
 
   const displayedCourses = useMemo(() => {
-    if (!trimmedQuery) return pageCourses;
+    if (!trimmedQuery) {
+      if (pinnedDeepLinkCourse && !pageCourses.some((c) => c.id === pinnedDeepLinkCourse.id)) {
+        return [pinnedDeepLinkCourse, ...pageCourses];
+      }
+      return pageCourses;
+    }
     const pool = searchCache ?? pageCourses;
     return pool.filter((c) => {
       const t = (c.title || '').toLowerCase();
       const d = (c.description || '').toLowerCase();
       return t.includes(trimmedQuery) || d.includes(trimmedQuery);
     });
-  }, [trimmedQuery, pageCourses, searchCache]);
+  }, [trimmedQuery, pageCourses, searchCache, pinnedDeepLinkCourse]);
+
+  // Smoothly scroll directly to the shared course once it renders in DOM
+  useEffect(() => {
+    const targetId = pendingScrollIdRef.current;
+    if (!targetId || loading) return;
+
+    if (!displayedCourses.some((c) => c.id === targetId)) return;
+
+    let highlightTimer: number | undefined;
+    const scrollTimer = window.setTimeout(() => {
+      const el = document.getElementById(`course-${targetId}`);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        pendingScrollIdRef.current = '';
+        highlightTimer = window.setTimeout(() => {
+          setHighlightedCourseId((prev) => (prev === targetId ? '' : prev));
+        }, 4500);
+      }
+    }, 180);
+
+    return () => {
+      window.clearTimeout(scrollTimer);
+      if (highlightTimer !== undefined) window.clearTimeout(highlightTimer);
+    };
+  }, [loading, displayedCourses]);
 
   // Repeat popular courses enough times for a seamless marquee loop
   const popularStripItems = useMemo(() => {
@@ -380,8 +483,45 @@ export const StorefrontPage: React.FC = () => {
 
   const handleSelectPage = (pageNum: number) => {
     if (pageNum === currentPage) return;
+    setPinnedDeepLinkCourse(null);
     setCurrentPage(pageNum);
     coursesSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const handleShareCourse = useCallback(async (course: CourseItem) => {
+    const shareUrl = getCourseShareUrl(course);
+    const shareTitle = course.title ? `${course.title} — Arslan Courses` : 'Arslan Courses';
+    const shareText = course.title
+      ? `Check out "${course.title}" on Arslan Courses:`
+      : 'Check out this free course on Arslan Courses:';
+
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: shareTitle,
+          text: shareText,
+          url: shareUrl,
+        });
+        return;
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          return;
+        }
+      }
+    }
+
+    setCopiedShareLink(false);
+    setShareModalCourse(course);
+  }, []);
+
+  const handleCopyShareLink = async (url: string) => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedShareLink(true);
+      window.setTimeout(() => setCopiedShareLink(false), 2500);
+    } catch {
+      setCopiedShareLink(false);
+    }
   };
 
   const whatsappHref = safeUrl(popupSettings.whatsappLink) || DEFAULT_WHATSAPP_LINK;
@@ -651,7 +791,13 @@ export const StorefrontPage: React.FC = () => {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {displayedCourses.map((course, idx) => (
-              <CourseCard key={course.id} course={course} index={idx} />
+              <CourseCard
+                key={course.id}
+                course={course}
+                index={idx}
+                highlighted={highlightedCourseId === course.id}
+                onShare={handleShareCourse}
+              />
             ))}
           </div>
         )}
@@ -793,6 +939,123 @@ export const StorefrontPage: React.FC = () => {
           <i className="fa-brands fa-whatsapp text-3xl sm:text-[34px]" />
         </motion.a>
       </div>
+
+      {/* Share Course Modal (Fallback when OS native share sheet is unavailable) */}
+      <AnimatePresence>
+        {shareModalCourse && (() => {
+          const shareUrl = getCourseShareUrl(shareModalCourse);
+          const encodedUrl = encodeURIComponent(shareUrl);
+          const shareText = encodeURIComponent(
+            `Check out "${shareModalCourse.title || 'this course'}" on Arslan Courses:`
+          );
+          return (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.18 }}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="share-course-title"
+              className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/65 backdrop-blur-md p-4"
+              onClick={() => setShareModalCourse(null)}
+            >
+              <motion.div
+                initial={{ opacity: 0, scale: 0.92, y: 16 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.92, y: 16 }}
+                transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                className="relative w-full max-w-md rounded-3xl bg-white/95 backdrop-blur-2xl p-6 sm:p-7 shadow-2xl border-2 border-emerald-200/90"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <button
+                  type="button"
+                  onClick={() => setShareModalCourse(null)}
+                  aria-label="Close share dialog"
+                  className="absolute right-4 top-4 w-9 h-9 rounded-full flex items-center justify-center text-zinc-500 hover:text-zinc-950 hover:bg-zinc-100 transition-colors cursor-pointer"
+                >
+                  <i className="fa-solid fa-xmark text-lg" />
+                </button>
+
+                <div className="flex items-center gap-3 mb-4">
+                  <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#061f10] to-[#099e4b] text-white flex items-center justify-center shadow-md shrink-0">
+                    <i className="fa-solid fa-share-nodes text-xl" />
+                  </div>
+                  <div className="min-w-0 pr-6">
+                    <h2
+                      id="share-course-title"
+                      className="font-display text-lg sm:text-xl font-black text-[#061f10] truncate"
+                    >
+                      Share Course
+                    </h2>
+                    <p className="text-xs font-bold text-zinc-500 truncate">
+                      {shareModalCourse.title}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 rounded-2xl border-2 border-zinc-200 bg-zinc-50 p-2 mb-5">
+                  <input
+                    type="text"
+                    readOnly
+                    value={shareUrl}
+                    onFocus={(e) => e.currentTarget.select()}
+                    aria-label="Course share link"
+                    className="flex-1 min-w-0 bg-transparent px-2 text-xs sm:text-sm font-bold text-[#061f10] focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleCopyShareLink(shareUrl)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#099e4b] text-white text-xs font-black hover:bg-[#061f10] transition-colors cursor-pointer shrink-0"
+                  >
+                    <i className={`fa-solid ${copiedShareLink ? 'fa-check' : 'fa-copy'}`} />
+                    <span>{copiedShareLink ? 'Copied!' : 'Copy'}</span>
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-4 gap-2.5">
+                  <a
+                    href={`https://wa.me/?text=${shareText}%20${encodedUrl}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex flex-col items-center gap-1.5 py-3 px-2 rounded-2xl bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white transition-colors"
+                  >
+                    <i className="fa-brands fa-whatsapp text-2xl" />
+                    <span className="text-[11px] font-black">WhatsApp</span>
+                  </a>
+                  <a
+                    href={`https://t.me/share/url?url=${encodedUrl}&text=${shareText}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex flex-col items-center gap-1.5 py-3 px-2 rounded-2xl bg-sky-50 hover:bg-sky-500 text-sky-600 hover:text-white transition-colors"
+                  >
+                    <i className="fa-brands fa-telegram text-2xl" />
+                    <span className="text-[11px] font-black">Telegram</span>
+                  </a>
+                  <a
+                    href={`https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex flex-col items-center gap-1.5 py-3 px-2 rounded-2xl bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white transition-colors"
+                  >
+                    <i className="fa-brands fa-facebook text-2xl" />
+                    <span className="text-[11px] font-black">Facebook</span>
+                  </a>
+                  <a
+                    href={`https://twitter.com/intent/tweet?text=${shareText}&url=${encodedUrl}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex flex-col items-center gap-1.5 py-3 px-2 rounded-2xl bg-zinc-100 hover:bg-zinc-950 text-zinc-800 hover:text-white transition-colors"
+                  >
+                    <i className="fa-brands fa-x-twitter text-2xl" />
+                    <span className="text-[11px] font-black">Post</span>
+                  </a>
+                </div>
+              </motion.div>
+            </motion.div>
+          );
+        })()}
+      </AnimatePresence>
 
       {/* Startup WhatsApp Channel Pop-up */}
       <WhatsAppModal

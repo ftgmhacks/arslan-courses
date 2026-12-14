@@ -87,6 +87,34 @@ export function safeUrl(url?: string | null): string {
   return '';
 }
 
+export function slugifyCourseTitle(title?: string | null): string {
+  if (!title || typeof title !== 'string') return '';
+  return title
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+export function getCourseShareUrl(course: CourseItem): string {
+  const slug = slugifyCourseTitle(course.title) || `course-${course.id}`;
+  const origin =
+    typeof window !== 'undefined' && window.location?.origin
+      ? window.location.origin
+      : 'https://arslancourses.cv';
+  return `${origin}/${slug}`;
+}
+
+export function findCourseBySlug(courses: CourseItem[], slug: string): CourseItem | undefined {
+  const normalized = slug.trim().toLowerCase();
+  if (!normalized) return undefined;
+  return (
+    courses.find((c) => slugifyCourseTitle(c.title) === normalized) ||
+    courses.find((c) => c.id.toLowerCase() === normalized) ||
+    courses.find((c) => `course-${c.id}`.toLowerCase() === normalized)
+  );
+}
+
 function parseAnyTimestamp(val: unknown): number {
   if (!val) return 0;
   if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
@@ -176,10 +204,18 @@ export async function savePagesConfig(pages: PageConfig[]): Promise<void> {
   }
 }
 
-function normalizeCoursePageNumber(raw: unknown): number | null {
+export function normalizeCoursePageNumber(raw: unknown): number | null {
   if (raw === undefined || raw === null || raw === '') return null;
   const num = Number(raw);
   return Number.isFinite(num) && num >= 1 ? num : null;
+}
+
+export function resolveCoursePageNumber(course: CourseItem, allSorted: CourseItem[]): number {
+  const explicit = normalizeCoursePageNumber(course.pageNumber);
+  if (explicit !== null) return explicit;
+  const unpaged = allSorted.filter((c) => normalizeCoursePageNumber(c.pageNumber) === null);
+  const idx = unpaged.findIndex((c) => c.id === course.id);
+  return idx >= 0 ? Math.floor(idx / MAX_COURSES_PER_PAGE) + 1 : 1;
 }
 
 /**
