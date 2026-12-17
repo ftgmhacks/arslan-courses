@@ -29,18 +29,41 @@ import {
   ALLOWED_ADMIN_UID,
   DEFAULT_POPUP_SETTINGS,
   DEFAULT_WHATSAPP_LINK,
+  DEFAULT_CATEGORIES,
+  DEFAULT_USERS_COUNT,
   MAX_COURSES_PER_PAGE,
   safeUrl,
+  slugifyCourseTitle,
   sortCoursesNewestFirst,
   fetchPagesConfig,
   savePagesConfig,
   fetchPopularStripEnabled,
   savePopularStripEnabled,
+  fetchCategoriesConfig,
+  saveCategoriesConfig,
+  fetchUsersCount,
+  saveUsersCount,
   type CourseItem,
   type PageConfig,
+  type CategoryItem,
 } from '../lib/firebase';
 
-type AdminTab = 'courses' | 'pages' | 'popular' | 'popup' | 'security';
+type AdminTab = 'courses' | 'pages' | 'categories' | 'popular' | 'popup' | 'security';
+
+const CATEGORY_ICON_OPTIONS: { label: string; value: string }[] = [
+  { label: 'Code / Web Dev', value: 'fa-solid fa-code' },
+  { label: 'Briefcase / Freelancing', value: 'fa-solid fa-briefcase' },
+  { label: 'SEO / Analytics', value: 'fa-solid fa-magnifying-glass-chart' },
+  { label: 'Design / Pen Nib', value: 'fa-solid fa-pen-nib' },
+  { label: 'Terminal / Programming', value: 'fa-solid fa-terminal' },
+  { label: 'AI / Magic Sparkles', value: 'fa-solid fa-wand-magic-sparkles' },
+  { label: 'Marketing / Chart', value: 'fa-solid fa-chart-line' },
+  { label: 'Books / Student', value: 'fa-solid fa-book-open' },
+  { label: 'Video / Editing', value: 'fa-solid fa-film' },
+  { label: 'Mobile / Apps', value: 'fa-solid fa-mobile-screen-button' },
+  { label: 'Cyber / Security', value: 'fa-solid fa-shield-halved' },
+  { label: 'Folder / General', value: 'fa-solid fa-folder-open' },
+];
 
 interface ToastState {
   id: number;
@@ -77,7 +100,19 @@ export const AdminPage: React.FC = () => {
   const [coursesLoading, setCoursesLoading] = useState(true);
   const [pages, setPages] = useState<PageConfig[]>([{ number: 1, title: 'Page 1' }]);
   const [pageFilter, setPageFilter] = useState<number | 'all'>('all');
+  const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [adminSearch, setAdminSearch] = useState('');
+
+  // Categories & Users Count State
+  const [categories, setCategories] = useState<CategoryItem[]>(DEFAULT_CATEGORIES);
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [newCategoryIcon, setNewCategoryIcon] = useState('fa-solid fa-folder-open');
+  const [savingCategories, setSavingCategories] = useState(false);
+  const [pendingDeleteCategory, setPendingDeleteCategory] = useState<CategoryItem | null>(null);
+
+  const [usersCount, setUsersCount] = useState<number>(DEFAULT_USERS_COUNT);
+  const [usersCountInput, setUsersCountInput] = useState<string>(String(DEFAULT_USERS_COUNT));
+  const [savingUsersCount, setSavingUsersCount] = useState(false);
 
   // Course Form State
   const [editingCourseId, setEditingCourseId] = useState('');
@@ -87,6 +122,7 @@ export const AdminPage: React.FC = () => {
   const [courseLink, setCourseLink] = useState('');
   const [coursePopularLink, setCoursePopularLink] = useState('');
   const [coursePageNumber, setCoursePageNumber] = useState<number>(1);
+  const [courseCategory, setCourseCategory] = useState<string>('');
   const [courseIsPopular, setCourseIsPopular] = useState(false);
   const [savingCourse, setSavingCourse] = useState(false);
   const [previewBroken, setPreviewBroken] = useState(false);
@@ -169,6 +205,15 @@ export const AdminPage: React.FC = () => {
       setPopularStripEnabled(enabled);
     });
 
+    fetchCategoriesConfig().then((loadedCats) => {
+      setCategories(loadedCats);
+    });
+
+    fetchUsersCount().then((cnt) => {
+      setUsersCount(cnt);
+      setUsersCountInput(String(cnt));
+    });
+
     getDoc(doc(db, 'settings', 'popup'))
       .then((snap) => {
         if (snap.exists()) {
@@ -194,18 +239,39 @@ export const AdminPage: React.FC = () => {
     return map;
   }, [courses, pages]);
 
+  const courseCountByCategory = useMemo(() => {
+    const map = new Map<string, number>();
+    categories.forEach((cat) => map.set(cat.name.toLowerCase(), 0));
+    courses.forEach((c) => {
+      const key = (c.category || '').trim().toLowerCase();
+      if (key) {
+        map.set(key, (map.get(key) || 0) + 1);
+      }
+    });
+    return map;
+  }, [courses, categories]);
+
   const filteredCourses = useMemo(() => {
     const q = adminSearch.trim().toLowerCase();
     return courses.filter((c) => {
       const cPage = Number(c.pageNumber ?? 1) || 1;
       if (pageFilter !== 'all' && cPage !== pageFilter) return false;
+      if (categoryFilter !== 'all') {
+        const cCat = (c.category || '').trim().toLowerCase();
+        if (categoryFilter === '__uncategorized__') {
+          if (cCat !== '') return false;
+        } else if (cCat !== categoryFilter.toLowerCase()) {
+          return false;
+        }
+      }
       if (!q) return true;
       return (
         (c.title || '').toLowerCase().includes(q) ||
-        (c.description || '').toLowerCase().includes(q)
+        (c.description || '').toLowerCase().includes(q) ||
+        (c.category || '').toLowerCase().includes(q)
       );
     });
-  }, [courses, pageFilter, adminSearch]);
+  }, [courses, pageFilter, categoryFilter, adminSearch]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -229,6 +295,7 @@ export const AdminPage: React.FC = () => {
     setCourseDesc('');
     setCourseLink('');
     setCoursePopularLink('');
+    setCourseCategory('');
     setCourseIsPopular(false);
     setPreviewBroken(false);
   };
@@ -274,6 +341,7 @@ export const AdminPage: React.FC = () => {
           imageUrl: imgUrl,
           courseLink: linkUrl,
           popularLink: customPopularUrl,
+          category: courseCategory.trim(),
           pageNumber: coursePageNumber,
           isPopular: courseIsPopular,
           updatedAt: serverTimestamp(),
@@ -286,6 +354,7 @@ export const AdminPage: React.FC = () => {
           imageUrl: imgUrl,
           courseLink: linkUrl,
           popularLink: customPopularUrl,
+          category: courseCategory.trim(),
           pageNumber: coursePageNumber,
           isPopular: courseIsPopular,
           createdAt: serverTimestamp(),
@@ -309,6 +378,7 @@ export const AdminPage: React.FC = () => {
     setCourseDesc(course.description || '');
     setCourseLink(course.courseLink || '');
     setCoursePopularLink(course.popularLink || '');
+    setCourseCategory(course.category || '');
     setCoursePageNumber(Number(course.pageNumber ?? 1) || 1);
     setCourseIsPopular(Boolean(course.isPopular));
     setPreviewBroken(false);
@@ -393,6 +463,90 @@ export const AdminPage: React.FC = () => {
     } finally {
       setSavingPages(false);
       setPendingDeletePage(null);
+    }
+  };
+
+  const handleAddCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const name = newCategoryName.trim();
+    if (!name) {
+      showToast('Please enter a category name.', true);
+      return;
+    }
+    if (categories.some((c) => c.name.toLowerCase() === name.toLowerCase())) {
+      showToast(`Category "${name}" already exists.`, true);
+      return;
+    }
+
+    const idBase = slugifyCourseTitle(name) || `cat-${Date.now()}`;
+    const nextCategory: CategoryItem = {
+      id: categories.some((c) => c.id === idBase) ? `${idBase}-${Date.now()}` : idBase,
+      name,
+      icon: newCategoryIcon || 'fa-solid fa-folder-open',
+    };
+    const updated = [...categories, nextCategory];
+
+    setSavingCategories(true);
+    try {
+      await saveCategoriesConfig(updated);
+      setCategories(updated);
+      setNewCategoryName('');
+      showToast(`Category "${name}" added!`);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to save category.';
+      showToast(msg, true);
+    } finally {
+      setSavingCategories(false);
+    }
+  };
+
+  const handleConfirmDeleteCategory = async () => {
+    if (!pendingDeleteCategory) return;
+    if (categories.length <= 1) {
+      showToast('At least one category must remain.', true);
+      setPendingDeleteCategory(null);
+      return;
+    }
+
+    const remaining = categories.filter((c) => c.id !== pendingDeleteCategory.id);
+    setSavingCategories(true);
+    try {
+      await saveCategoriesConfig(remaining);
+      setCategories(remaining);
+      if (categoryFilter.toLowerCase() === pendingDeleteCategory.name.toLowerCase()) {
+        setCategoryFilter('all');
+      }
+      if (courseCategory.toLowerCase() === pendingDeleteCategory.name.toLowerCase()) {
+        setCourseCategory('');
+      }
+      showToast(`Category "${pendingDeleteCategory.name}" deleted!`);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to delete category.';
+      showToast(msg, true);
+    } finally {
+      setSavingCategories(false);
+      setPendingDeleteCategory(null);
+    }
+  };
+
+  const handleSaveUsersCount = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsed = Math.max(0, Math.floor(Number(usersCountInput)));
+    if (!Number.isFinite(parsed)) {
+      showToast('Please enter a valid number for Users count.', true);
+      return;
+    }
+    setSavingUsersCount(true);
+    try {
+      await saveUsersCount(parsed);
+      setUsersCount(parsed);
+      setUsersCountInput(String(parsed));
+      showToast(`Users count updated to ${parsed.toLocaleString()}+!`);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to save users count.';
+      showToast(msg, true);
+    } finally {
+      setSavingUsersCount(false);
     }
   };
 
@@ -690,6 +844,7 @@ export const AdminPage: React.FC = () => {
   const navItems: { id: AdminTab; label: string; icon: string }[] = [
     { id: 'courses', label: 'Courses', icon: 'fa-solid fa-table-cells-large' },
     { id: 'pages', label: 'Pages Manager', icon: 'fa-solid fa-layer-group' },
+    { id: 'categories', label: 'Categories & Users', icon: 'fa-solid fa-tags' },
     { id: 'popular', label: 'Popular Strip', icon: 'fa-solid fa-fire' },
     { id: 'popup', label: 'Pop-up & WhatsApp', icon: 'fa-brands fa-whatsapp' },
     { id: 'security', label: 'Email & Password', icon: 'fa-solid fa-shield-halved' },
@@ -784,6 +939,20 @@ export const AdminPage: React.FC = () => {
               <span>Active Pages</span>
               <span className="font-display font-black text-base text-emerald-700 tabular-nums">
                 {pages.length}
+              </span>
+            </div>
+            <div className="h-px bg-zinc-200/70" />
+            <div className="flex items-center justify-between text-xs font-bold text-zinc-500">
+              <span>Categories</span>
+              <span className="font-display font-black text-base text-emerald-700 tabular-nums">
+                {categories.length}
+              </span>
+            </div>
+            <div className="h-px bg-zinc-200/70" />
+            <div className="flex items-center justify-between text-xs font-bold text-zinc-500">
+              <span>Store Users</span>
+              <span className="font-display font-black text-base text-zinc-950 tabular-nums">
+                {usersCount.toLocaleString()}+
               </span>
             </div>
             <div className="h-px bg-zinc-200/70" />
@@ -906,6 +1075,25 @@ export const AdminPage: React.FC = () => {
                           </button>
                         </div>
                       )}
+                    </div>
+
+                    <div>
+                      <label htmlFor="courseCategory" className="block text-xs font-extrabold text-zinc-800 mb-1.5">
+                        Course Category
+                      </label>
+                      <select
+                        id="courseCategory"
+                        value={courseCategory}
+                        onChange={(e) => setCourseCategory(e.target.value)}
+                        className="w-full px-3.5 py-3 rounded-xl border-2 border-zinc-200 bg-white text-sm font-extrabold text-zinc-950 focus:outline-none focus:border-emerald-600"
+                      >
+                        <option value="">General / Uncategorized</option>
+                        {categories.map((cat) => (
+                          <option key={cat.id} value={cat.name}>
+                            {cat.name}
+                          </option>
+                        ))}
+                      </select>
                     </div>
                   </div>
 
@@ -1037,15 +1225,32 @@ export const AdminPage: React.FC = () => {
                     </p>
                   </div>
 
-                  <div className="relative w-full sm:w-64">
-                    <i className="fa-solid fa-magnifying-glass text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2 text-xs" />
-                    <input
-                      type="text"
-                      value={adminSearch}
-                      onChange={(e) => setAdminSearch(e.target.value)}
-                      placeholder="Filter courses..."
-                      className="w-full pl-9 pr-3 py-2.5 rounded-xl border-2 border-zinc-200 bg-white text-xs font-bold text-zinc-950 focus:outline-none focus:border-emerald-600"
-                    />
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full sm:w-auto">
+                    <select
+                      aria-label="Filter by category"
+                      value={categoryFilter}
+                      onChange={(e) => setCategoryFilter(e.target.value)}
+                      className="px-3 py-2.5 rounded-xl border-2 border-zinc-200 bg-white text-xs font-extrabold text-zinc-900 focus:outline-none focus:border-emerald-600"
+                    >
+                      <option value="all">All Categories</option>
+                      {categories.map((cat) => (
+                        <option key={cat.id} value={cat.name}>
+                          {cat.name} ({courseCountByCategory.get(cat.name.toLowerCase()) || 0})
+                        </option>
+                      ))}
+                      <option value="__uncategorized__">Uncategorized</option>
+                    </select>
+
+                    <div className="relative w-full sm:w-56">
+                      <i className="fa-solid fa-magnifying-glass text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2 text-xs" />
+                      <input
+                        type="text"
+                        value={adminSearch}
+                        onChange={(e) => setAdminSearch(e.target.value)}
+                        placeholder="Filter courses..."
+                        className="w-full pl-9 pr-3 py-2.5 rounded-xl border-2 border-zinc-200 bg-white text-xs font-bold text-zinc-950 focus:outline-none focus:border-emerald-600"
+                      />
+                    </div>
                   </div>
                 </div>
 
@@ -1110,10 +1315,17 @@ export const AdminPage: React.FC = () => {
                             referrerPolicy="no-referrer"
                             className="w-full aspect-video rounded-xl object-cover bg-zinc-900 mb-3"
                           />
-                          <div className="flex items-center justify-between gap-2 mb-1">
-                            <span className="text-[11px] font-black text-emerald-700">
-                              Page {assignedPage}
-                            </span>
+                          <div className="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="text-[11px] font-black text-emerald-700">
+                                Page {assignedPage}
+                              </span>
+                              {c.category && (
+                                <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800">
+                                  {c.category}
+                                </span>
+                              )}
+                            </div>
                             <button
                               type="button"
                               disabled={togglingPopularId === c.id}
@@ -1256,6 +1468,175 @@ export const AdminPage: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => setPendingDeletePage(p)}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-red-50 text-xs font-extrabold text-red-600 hover:bg-red-600 hover:text-white transition-colors cursor-pointer"
+                            >
+                              <i className="fa-solid fa-trash-can" />
+                              <span>Delete</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </motion.div>
+          )}
+
+          {/* TAB: CATEGORIES & USERS */}
+          {activeTab === 'categories' && (
+            <motion.div
+              key="tab-categories"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.2 }}
+              className="space-y-6"
+            >
+              {/* Users Number Adjustment */}
+              <div className="glass-surface rounded-3xl p-6">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+                  <div>
+                    <h2 className="font-display text-xl font-black text-zinc-950">
+                      <i className="fa-solid fa-users text-emerald-600 mr-2" />
+                      Storefront Users Counter
+                    </h2>
+                    <p className="text-xs sm:text-sm font-bold text-zinc-500">
+                      Adjust the Users stat displayed right under the hero title on the storefront.
+                    </p>
+                  </div>
+                  <div className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-black tabular-nums self-start sm:self-auto">
+                    <i className="fa-solid fa-chart-simple" />
+                    <span>Live: {usersCount.toLocaleString()}+ Users</span>
+                  </div>
+                </div>
+
+                <form onSubmit={handleSaveUsersCount} className="space-y-4">
+                  <div className="flex flex-col sm:flex-row gap-3">
+                    <div className="relative flex-1">
+                      <i className="fa-solid fa-hashtag text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2 text-xs" />
+                      <input
+                        type="number"
+                        min={0}
+                        required
+                        value={usersCountInput}
+                        onChange={(e) => setUsersCountInput(e.target.value)}
+                        placeholder="e.g. 25000"
+                        className="w-full pl-9 pr-4 py-3 rounded-xl border-2 border-zinc-200 bg-white text-sm font-extrabold text-zinc-950 focus:outline-none focus:border-emerald-600"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={savingUsersCount}
+                      className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-emerald-600 text-white text-sm font-black hover:bg-emerald-700 disabled:opacity-60 transition-colors cursor-pointer whitespace-nowrap shadow-md"
+                    >
+                      <i className="fa-solid fa-floppy-disk" />
+                      <span>{savingUsersCount ? 'Saving...' : 'Update Users Count'}</span>
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-[11px] font-extrabold text-zinc-500">Quick Presets:</span>
+                    {[10000, 25000, 50000, 100000, 250000].map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setUsersCountInput(String(preset))}
+                        className="px-3 py-1 rounded-lg border border-zinc-200 bg-white text-xs font-extrabold text-zinc-700 hover:border-emerald-500 hover:text-emerald-700 cursor-pointer transition-colors"
+                      >
+                        {preset.toLocaleString()}+
+                      </button>
+                    ))}
+                  </div>
+                </form>
+              </div>
+
+              {/* Categories Manager */}
+              <div className="glass-surface rounded-3xl p-6">
+                <h2 className="font-display text-xl font-black text-zinc-950 mb-1">
+                  <i className="fa-solid fa-tags text-emerald-600 mr-2" />
+                  Categories Manager ({categories.length})
+                </h2>
+                <p className="text-xs sm:text-sm font-bold text-zinc-500 mb-5">
+                  Add or remove course categories. Courses assigned to a category appear in the storefront category filter bar.
+                </p>
+
+                <form onSubmit={handleAddCategory} className="grid grid-cols-1 sm:grid-cols-12 gap-3 mb-6">
+                  <div className="sm:col-span-5">
+                    <input
+                      type="text"
+                      required
+                      value={newCategoryName}
+                      onChange={(e) => setNewCategoryName(e.target.value)}
+                      placeholder="New category name (e.g. Video Editing)"
+                      className="w-full px-4 py-2.5 rounded-xl border-2 border-zinc-200 bg-white text-sm font-bold text-zinc-950 focus:outline-none focus:border-emerald-600"
+                    />
+                  </div>
+                  <div className="sm:col-span-4">
+                    <select
+                      aria-label="Category Icon"
+                      value={newCategoryIcon}
+                      onChange={(e) => setNewCategoryIcon(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl border-2 border-zinc-200 bg-white text-sm font-bold text-zinc-950 focus:outline-none focus:border-emerald-600"
+                    >
+                      {CATEGORY_ICON_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="sm:col-span-3">
+                    <button
+                      type="submit"
+                      disabled={savingCategories}
+                      className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-zinc-950 text-white text-sm font-black hover:bg-emerald-600 disabled:opacity-60 transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <i className="fa-solid fa-plus" />
+                      <span>{savingCategories ? 'Saving...' : 'Add Category'}</span>
+                    </button>
+                  </div>
+                </form>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {categories.map((cat) => {
+                    const count = courseCountByCategory.get(cat.name.toLowerCase()) || 0;
+                    return (
+                      <div
+                        key={cat.id}
+                        className="rounded-2xl border-2 border-zinc-200 bg-white p-4 flex flex-col justify-between gap-3"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <span className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700 shrink-0">
+                              <i className={cat.icon || 'fa-solid fa-folder-open'} />
+                            </span>
+                            <div className="min-w-0">
+                              <h3 className="font-display text-sm font-black text-zinc-950 truncate">
+                                {cat.name}
+                              </h3>
+                              <p className="text-[11px] font-bold text-zinc-500 tabular-nums">
+                                {count} {count === 1 ? 'course' : 'courses'}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between pt-2 border-t border-zinc-100">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCourseCategory(cat.name);
+                              setActiveTab('courses');
+                            }}
+                            className="text-xs font-extrabold text-emerald-700 hover:underline cursor-pointer"
+                          >
+                            + Add Course Here
+                          </button>
+
+                          {categories.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => setPendingDeleteCategory(cat)}
                               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-red-50 text-xs font-extrabold text-red-600 hover:bg-red-600 hover:text-white transition-colors cursor-pointer"
                             >
                               <i className="fa-solid fa-trash-can" />
@@ -1773,6 +2154,51 @@ export const AdminPage: React.FC = () => {
                   className="py-2.5 px-4 rounded-xl bg-red-600 text-white text-sm font-extrabold hover:bg-red-700 disabled:opacity-60 cursor-pointer"
                 >
                   {savingPages ? 'Deleting...' : 'Delete Page'}
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Delete Category Confirmation Modal */}
+      <AnimatePresence>
+        {pendingDeleteCategory && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 backdrop-blur-sm p-4"
+            onClick={() => setPendingDeleteCategory(null)}
+          >
+            <motion.div
+              initial={{ scale: 0.94, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.94, opacity: 0 }}
+              className="w-full max-w-sm rounded-3xl bg-white p-6 text-center shadow-2xl border border-zinc-200"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <h3 className="font-display text-lg font-black text-zinc-950 mb-2">
+                Delete &ldquo;{pendingDeleteCategory.name}&rdquo;?
+              </h3>
+              <p className="text-sm font-semibold text-zinc-600 mb-5">
+                Courses previously tagged with this category will remain accessible on the storefront under All Courses.
+              </p>
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setPendingDeleteCategory(null)}
+                  className="py-2.5 px-4 rounded-xl border border-zinc-200 text-sm font-extrabold text-zinc-800 hover:bg-zinc-100 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={savingCategories}
+                  onClick={handleConfirmDeleteCategory}
+                  className="py-2.5 px-4 rounded-xl bg-red-600 text-white text-sm font-extrabold hover:bg-red-700 disabled:opacity-60 cursor-pointer"
+                >
+                  {savingCategories ? 'Deleting...' : 'Delete Category'}
                 </button>
               </div>
             </motion.div>

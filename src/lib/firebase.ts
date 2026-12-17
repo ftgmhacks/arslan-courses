@@ -51,6 +51,7 @@ export interface CourseItem {
   description?: string;
   imageUrl: string;
   courseLink: string;
+  category?: string;
   pageNumber?: number | string;
   isPopular?: boolean;
   popularLink?: string;
@@ -63,12 +64,33 @@ export interface PageConfig {
   title: string;
 }
 
+export interface CategoryItem {
+  id: string;
+  name: string;
+  icon?: string;
+}
+
+export const DEFAULT_USERS_COUNT = 25000;
+
+export const DEFAULT_CATEGORIES: CategoryItem[] = [
+  { id: 'web-development', name: 'Web Development', icon: 'fa-solid fa-code' },
+  { id: 'freelancing', name: 'Freelancing', icon: 'fa-solid fa-briefcase' },
+  { id: 'seo', name: 'SEO', icon: 'fa-solid fa-magnifying-glass-chart' },
+  { id: 'graphic-design', name: 'Graphic Design', icon: 'fa-solid fa-pen-nib' },
+  { id: 'programming', name: 'Programming', icon: 'fa-solid fa-terminal' },
+  { id: 'ai-tools', name: 'AI Tools', icon: 'fa-solid fa-wand-magic-sparkles' },
+  { id: 'digital-marketing', name: 'Digital Marketing', icon: 'fa-solid fa-chart-line' },
+  { id: 'student-resources', name: 'Student Resources', icon: 'fa-solid fa-book-open' },
+];
+
 export interface PopupSettings {
   enabled: boolean;
   title: string;
   description: string;
   whatsappLink: string;
   popularStripEnabled?: boolean;
+  categories?: CategoryItem[];
+  usersCount?: number;
 }
 
 export const DEFAULT_POPUP_SETTINGS: PopupSettings = {
@@ -382,6 +404,97 @@ export async function fetchPopularCourses(): Promise<CourseItem[]> {
     } catch {
       return [];
     }
+  }
+}
+
+export async function fetchCategoriesConfig(): Promise<CategoryItem[]> {
+  try {
+    const catDoc = await getDoc(doc(db, 'settings', 'categories'));
+    if (catDoc.exists()) {
+      const items = catDoc.data()?.items;
+      if (Array.isArray(items) && items.length > 0) {
+        return items;
+      }
+    }
+  } catch {
+    // Fallback to settings/popup
+  }
+
+  try {
+    const popupDoc = await getDoc(doc(db, 'settings', 'popup'));
+    if (popupDoc.exists()) {
+      const items = popupDoc.data()?.categories;
+      if (Array.isArray(items) && items.length > 0) {
+        return items;
+      }
+    }
+  } catch {
+    // Fallback to defaults
+  }
+
+  return DEFAULT_CATEGORIES;
+}
+
+export async function saveCategoriesConfig(categories: CategoryItem[]): Promise<void> {
+  const normalized = categories
+    .map((c) => ({
+      id: (c.id || slugifyCourseTitle(c.name) || 'category').trim(),
+      name: c.name.trim(),
+      icon: (c.icon || 'fa-solid fa-folder-open').trim(),
+    }))
+    .filter((c) => c.name.length > 0);
+
+  try {
+    await setDoc(
+      doc(db, 'settings', 'categories'),
+      { items: normalized, updatedAt: serverTimestamp() },
+      { merge: true }
+    );
+  } catch {
+    await setDoc(
+      doc(db, 'settings', 'popup'),
+      { categories: normalized, updatedAt: serverTimestamp() },
+      { merge: true }
+    );
+  }
+}
+
+export async function fetchUsersCount(): Promise<number> {
+  try {
+    const statsDoc = await getDoc(doc(db, 'settings', 'stats'));
+    if (statsDoc.exists() && typeof statsDoc.data()?.usersCount === 'number') {
+      return statsDoc.data()!.usersCount;
+    }
+  } catch {
+    // Fallback to settings/popup
+  }
+
+  try {
+    const popupDoc = await getDoc(doc(db, 'settings', 'popup'));
+    if (popupDoc.exists() && typeof popupDoc.data()?.usersCount === 'number') {
+      return popupDoc.data()!.usersCount;
+    }
+  } catch {
+    // Fallback to default
+  }
+
+  return DEFAULT_USERS_COUNT;
+}
+
+export async function saveUsersCount(count: number): Promise<void> {
+  const safeCount = Math.max(0, Math.floor(Number(count) || 0));
+  try {
+    await setDoc(
+      doc(db, 'settings', 'stats'),
+      { usersCount: safeCount, updatedAt: serverTimestamp() },
+      { merge: true }
+    );
+  } catch {
+    await setDoc(
+      doc(db, 'settings', 'popup'),
+      { usersCount: safeCount, updatedAt: serverTimestamp() },
+      { merge: true }
+    );
   }
 }
 

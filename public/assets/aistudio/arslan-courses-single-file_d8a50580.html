@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Arslan Courses — Free Premium Courses for Pakistan</title>
+<meta name="claude:search" content="Arslan Courses is a green, modern learning hub website offering free premium courses in web development, freelancing, SEO, design, AI tools and more for students and freelancers in Pakistan. Browse and filter courses, read FAQs and join the community. Similar to a free online course library or e-learning landing page.">
+<meta name="description" content="Arslan Courses: Pakistan’s free premium learning hub for students, developers and freelancers. Web development, freelancing, SEO, AI tools and more.">
+<meta property="og:title" content="Arslan Courses — Free Premium Courses for Pakistan">
+<meta property="og:description" content="Learn premium skills. Completely free. Courses for students, developers and freelancers.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#16A34A">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--g:#16A34A;--gd:#15803D;--mint:#ECFDF3;--bg:#FAFCFB;--card:#fff;--tx:#0F172A;--mu:#475569;--bd:#E2E8F0;--sh:0 8px 28px rgba(15,23,42,.08);--hf:'Plus Jakarta Sans','Segoe UI',system-ui,sans-serif;--bf:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--mint:#10231A;--bg:#0B1210;--card:#121C18;--tx:#E8F0EC;--mu:#9DB0A6;--bd:#223029;--sh:0 8px 28px rgba(0,0,0,.45);color-scheme:dark}}
+:root[data-theme="dark"]{--mint:#10231A;--bg:#0B1210;--card:#121C18;--tx:#E8F0EC;--mu:#9DB0A6;--bd:#223029;--sh:0 8px 28px rgba(0,0,0,.45);color-scheme:dark}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-behavior:smooth;scroll-padding-top:calc(76px + env(safe-area-inset-top,0px))}
+body{margin:0;font-family:var(--bf);background:var(--bg);color:var(--tx);line-height:1.6}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:60;background:var(--bg)}
+h1,h2,h3{font-family:var(--hf);line-height:1.15;margin:0}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:3px solid var(--g);outline-offset:2px;border-radius:8px}
+.wrap{max-width:1160px;margin:0 auto;padding:0 20px}
+section{padding:64px 0}
+.sec-h{text-align:center;margin-bottom:36px}
+.sec-h h2{font-size:clamp(26px,4vw,38px);font-weight:800}
+.sec-h p{color:var(--mu);margin:10px auto 0;max-width:560px}
+.btn{display:inline-flex;align-items:center;gap:8px;border:0;cursor:pointer;font:600 15px var(--bf);padding:12px 22px;border-radius:999px;background:var(--g);color:#fff;transition:.2s}
+.btn:hover{background:var(--gd);transform:translateY(-2px)}
+.btn.o{background:transparent;color:var(--tx);border:1.5px solid var(--bd)}
+.btn.o:hover{background:var(--mint);border-color:var(--g)}
+.ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:18px;box-shadow:var(--sh);transition:.25s}
+.card:hover{transform:translateY(-5px)}
+.rv{opacity:0;transform:translateY(22px);transition:opacity .6s,transform .6s}
+.rv.in{opacity:1;transform:none}
+@media(prefers-reduced-motion:reduce){.rv{opacity:1;transform:none;transition:none}html{scroll-behavior:auto}}
+/* NAV */
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:50;background:var(--bg);border-bottom:1px solid var(--bd)}
+.nav{display:flex;align-items:center;gap:14px;height:68px}
+.logo{display:flex;align-items:center;gap:10px;font:800 20px var(--hf)}
+.logo i{width:36px;height:36px;border-radius:11px;background:var(--g);color:#fff;display:grid;place-items:center;font-style:normal}
+.nav ul{display:none;list-style:none;margin:0 auto;padding:0;gap:26px;font-weight:500;color:var(--mu)}
+.nav ul a:hover{color:var(--g)}
+.ib{width:40px;height:40px;border-radius:12px;border:1px solid var(--bd);background:var(--card);color:var(--tx);display:grid;place-items:center;cursor:pointer}
+.sp{margin-left:auto;display:flex;gap:10px;align-items:center}
+.nav .btn{display:none}
+.nav.open ul{display:flex;flex-direction:column;position:absolute;top:68px;left:0;right:0;background:var(--bg);padding:18px 20px;border-bottom:1px solid var(--bd)}
+@media(min-width:860px){.nav ul{display:flex}.nav .btn{display:inline-flex}.burger{display:none}}
+/* HERO */
+.hero{background:radial-gradient(900px 400px at 80% -10%,var(--mint),transparent);padding:56px 0 40px;text-align:center}
+.pill{display:inline-block;background:var(--mint);color:var(--gd);font-weight:600;font-size:13px;padding:6px 14px;border-radius:999px;border:1px solid var(--bd)}
+.hero h1{font-size:clamp(34px,7vw,64px);font-weight:800;margin:18px auto 14px;max-width:780px}
+.hero h1 span{color:var(--g)}
+.hero p{color:var(--mu);max-width:560px;margin:0 auto 26px;font-size:17px}
+.sbar{display:flex;gap:8px;max-width:640px;margin:0 auto 14px;padding:8px;border-radius:999px}
+.sbar input{flex:1;min-width:0;border:0;background:transparent;color:var(--tx);font:16px var(--bf);padding:0 14px}
+.sbar input:focus{outline:0}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:26px}
+.chip{border:1px solid var(--bd);background:var(--card);color:var(--mu);padding:6px 14px;border-radius:999px;font:500 13px var(--bf);cursor:pointer}
+.chip:hover,.chip.on{background:var(--g);color:#fff;border-color:var(--g)}
+.ctas{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;max-width:640px;margin:40px auto 0}
+.stats div{padding:16px 8px}
+.stats b{display:block;font:800 clamp(24px,5vw,36px) var(--hf);color:var(--g)}
+.stats small{color:var(--mu)}
+/* TRUST */
+.trust{padding:28px 0;border-block:1px solid var(--bd);text-align:center}
+.trust p{margin:0 0 14px;color:var(--mu);font-weight:500}
+.trust div{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:center;font-weight:600}
+.trust span{display:flex;align-items:center;gap:8px}
+.trust .ic{color:var(--g)}
+/* GRIDS */
+.grid{display:grid;gap:18px}
+.cats{grid-template-columns:repeat(2,1fr)}
+.cat{padding:22px 16px;text-align:center;cursor:pointer;font:600 15px var(--hf)}
+.cat .ic{width:44px;height:44px;padding:10px;border-radius:14px;background:var(--mint);color:var(--g);margin-bottom:10px}
+.cat small{display:block;color:var(--mu);font:400 13px var(--bf)}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:22px;justify-content:flex-start}
+.tabs .chip{white-space:nowrap}
+.cs{grid-template-columns:1fr}
+.course{overflow:hidden;display:flex;flex-direction:column}
+.th{height:140px;display:grid;place-items:center;color:#fff}
+.th .ic{width:54px;height:54px;opacity:.9}
+.cb{padding:18px;display:flex;flex-direction:column;gap:10px;flex:1}
+.tag{font-size:12px;font-weight:600;color:var(--gd);background:var(--mint);padding:3px 10px;border-radius:999px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.course h3{font-size:18px}
+.meta{color:var(--mu);font-size:13px;display:flex;gap:14px;flex-wrap:wrap}
+.free{font-weight:700;color:var(--g)}
+.course .btn{margin-top:auto;justify-content:center}
+.none{text-align:center;color:var(--mu);padding:30px}
+/* STEPS / WHY */
+.steps,.why,.tes{grid-template-columns:1fr}
+.step,.wh,.te{padding:26px}
+.num{width:44px;height:44px;border-radius:50%;background:var(--g);color:#fff;display:grid;place-items:center;font:800 18px var(--hf);margin-bottom:14px}
+.step h3,.wh h3{font-size:19px;margin-bottom:6px}
+.step p,.wh p,.te p{margin:0;color:var(--mu)}
+.wh .ic{width:46px;height:46px;padding:11px;border-radius:14px;background:var(--mint);color:var(--g);margin-bottom:12px}
+.te p{font-size:16px;color:var(--tx);margin-bottom:14px}
+.te b{display:block}.te small{color:var(--mu)}
+.alt{background:var(--mint)}
+.alt .card{background:var(--card)}
+/* FAQ */
+.faq{max-width:760px;margin:0 auto;display:grid;gap:12px}
+.faq details{padding:0 20px}
+.faq summary{cursor:pointer;font:700 16px var(--hf);padding:18px 0;list-style:none;display:flex;justify-content:space-between;gap:12px}
+.faq summary::after{content:"+";color:var(--g);font-size:22px;line-height:1}
+.faq details[open] summary::after{content:"−"}
+.faq details p{margin:0 0 18px;color:var(--mu)}
+/* CTA */
+.cta{background:linear-gradient(135deg,var(--g),var(--gd));color:#fff;border-radius:26px;padding:44px 24px;text-align:center}
+.cta h2{font-size:clamp(26px,4vw,36px);font-weight:800}
+.cta p{opacity:.92;max-width:520px;margin:10px auto 22px}
+.nl{display:flex;flex-direction:column;gap:10px;max-width:480px;margin:0 auto 16px}
+.nl input{border:0;border-radius:999px;padding:14px 20px;font:16px var(--bf);background:#fff;color:#0F172A}
+.nl .btn{background:#0F172A;justify-content:center}
+.soc{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.soc a{background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.4);padding:10px 20px;border-radius:999px;font-weight:600}
+.soc a:hover{background:#fff;color:var(--gd)}
+#msg{min-height:22px;margin:0 0 10px}
+/* FOOTER */
+footer{border-top:1px solid var(--bd);padding:44px 0 24px;margin-top:40px}
+.fg{display:grid;gap:28px;grid-template-columns:1fr}
+footer h4{margin:0 0 10px;font-family:var(--hf)}
+footer ul{list-style:none;padding:0;margin:0;display:grid;gap:6px;color:var(--mu)}
+footer li a:hover{color:var(--g)}
+footer .logo+p{color:var(--mu);max-width:320px}
+.copy{border-top:1px solid var(--bd);margin-top:28px;padding-top:18px;color:var(--mu);font-size:14px;text-align:center}
+.ss{display:flex;gap:8px}
+.ss a{width:38px;height:38px;border-radius:50%;border:1px solid var(--bd);display:grid;place-items:center;font:700 12px var(--hf)}
+.ss a:hover{background:var(--g);color:#fff;border-color:var(--g)}
+/* v2 polish + animations */
+#prog{position:fixed;top:env(safe-area-inset-top,0px);left:0;height:3px;width:0;background:linear-gradient(90deg,var(--g),#84CC16);z-index:70}
+header{background:color-mix(in srgb,var(--bg) 78%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.hero{position:relative;overflow:hidden;padding:72px 0 56px}
+.hero::before{content:'';position:absolute;inset:0;background-image:linear-gradient(var(--bd) 1px,transparent 1px),linear-gradient(90deg,var(--bd) 1px,transparent 1px);background-size:44px 44px;-webkit-mask-image:radial-gradient(ellipse at 50% 30%,#000 20%,transparent 72%);mask-image:radial-gradient(ellipse at 50% 30%,#000 20%,transparent 72%);opacity:.7}
+.hero .wrap{position:relative}
+.blob{position:absolute;border-radius:50%;filter:blur(70px);opacity:.4;pointer-events:none;animation:drift 14s ease-in-out infinite alternate}
+.b1{width:340px;height:340px;background:#16A34A;top:-80px;left:-60px}.b2{width:300px;height:300px;background:#84CC16;right:-60px;top:60px;animation-delay:-5s}.b3{width:260px;height:260px;background:#14B8A6;bottom:-90px;left:42%;animation-delay:-9s}
+@keyframes drift{to{transform:translate(50px,40px) scale(1.18)}}
+.hero h1{min-height:3.5em}
+#word{display:inline-block;min-width:6px;min-height:1em;padding-right:4px;border-right:3px solid var(--g);background:linear-gradient(90deg,#16A34A,#84CC16,#14B8A6,#16A34A);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 6s linear infinite,caret .8s step-end infinite}
+@keyframes shine{to{background-position:250% 0}}@keyframes caret{50%{border-color:transparent}}
+@media(min-width:760px){.hero h1{min-height:2.4em}}
+.card.fl{display:none;position:absolute;z-index:1;padding:10px 16px;font:600 14px var(--hf);border-radius:16px;animation:flt 5s ease-in-out infinite}
+.f1{left:2%;top:90px}.f2{right:3%;top:150px;animation-delay:-2s}.f3{left:7%;top:340px;animation-delay:-3.5s}.f4{right:8%;top:390px;animation-delay:-1s}
+@keyframes flt{50%{transform:translateY(-16px) rotate(1.5deg)}}
+@media(min-width:1100px){.card.fl{display:block}}
+.pill::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--g);margin-right:8px;animation:pulse 1.8s infinite}
+@keyframes pulse{from{box-shadow:0 0 0 0 rgba(22,163,74,.6)}to{box-shadow:0 0 0 10px transparent}}
+.pill,.hero h1,.hero p,.sbar,.chips,.ctas,.stats{animation:up .8s cubic-bezier(.2,.7,.2,1) backwards}
+.hero h1{animation-delay:.1s}.hero p{animation-delay:.2s}.sbar{animation-delay:.3s}.chips{animation-delay:.4s}.ctas{animation-delay:.5s}.stats{animation-delay:.6s}
+@keyframes up{from{opacity:0;transform:translateY(26px)}}
+.trust .wrap{display:block;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
+.trust .wrap>div{flex-wrap:nowrap;justify-content:flex-start;width:max-content;gap:48px;padding-right:48px;animation:mq 24s linear infinite}
+@keyframes mq{to{transform:translateX(-25%)}}
+.card{position:relative}
+.card::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .3s;background:radial-gradient(260px circle at var(--mx,50%) var(--my,50%),rgba(22,163,74,.16),transparent 70%)}
+.card:hover::after{opacity:1}
+.card:hover{border-color:var(--g);box-shadow:0 18px 44px rgba(22,163,74,.18)}
+.th{position:relative;overflow:hidden}
+.th::before{content:'';position:absolute;inset:0;background:radial-gradient(circle at 20% 20%,rgba(255,255,255,.28),transparent 40%),radial-gradient(circle at 80% 90%,rgba(255,255,255,.18),transparent 45%)}
+.th .ic{position:relative;transition:transform .5s}
+.course:hover .th .ic{transform:scale(1.25) rotate(-6deg)}
+.cat .ic{transition:.3s}.cat:hover .ic{background:var(--g);color:#fff;transform:rotate(-8deg) scale(1.1)}
+.btn{position:relative;overflow:hidden;box-shadow:0 6px 18px rgba(22,163,74,.3)}.btn.o{box-shadow:none}
+.btn::after{content:'';position:absolute;top:0;left:-70%;width:50%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.4),transparent);transform:skewX(-20deg);transition:left .6s}
+.btn:hover::after{left:130%}
+.cta{position:relative;overflow:hidden;background:linear-gradient(120deg,#16A34A,#15803D,#0D9488,#16A34A);background-size:300% 300%;animation:gshift 10s ease infinite}
+.cta::before{content:'';position:absolute;width:260px;height:260px;border-radius:50%;background:rgba(255,255,255,.12);top:-90px;right:-60px;animation:drift 9s ease-in-out infinite alternate}
+.cta>*{position:relative}
+@keyframes gshift{50%{background-position:100% 50%}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(min-width:600px){.cats{grid-template-columns:repeat(4,1fr)}.cs,.tes{grid-template-columns:repeat(2,1fr)}.nl{flex-direction:row}.steps,.why{grid-template-columns:repeat(2,1fr)}}
+@media(min-width:960px){.cs,.steps,.tes{grid-template-columns:repeat(3,1fr)}.why{grid-template-columns:repeat(4,1fr)}.fg{grid-template-columns:2fr 1fr 1fr 1fr}.tabs{justify-content:center}}
+</style>
+</head>
+<body>
+
+<div id="prog"></div>
+<!-- 1. NAVBAR -->
+<header>
+<div class="wrap nav" id="nav">
+  <a class="logo" href="#home" aria-label="Arslan Courses home"><i>A</i>Arslan<span style="color:var(--g)">Courses</span></a>
+  <ul id="menu">
+    <li><a href="#home">Home</a></li><li><a href="#courses">Courses</a></li><li><a href="#categories">Categories</a></li><li><a href="#about">About</a></li><li><a href="#contact">Contact</a></li>
+  </ul>
+  <div class="sp">
+    <a class="ib" href="#home" id="sbtn" aria-label="Search courses"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></a>
+    <button class="ib" id="theme" aria-label="Toggle dark mode"><svg class="ic" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+    <a class="btn" href="#courses">Browse Courses</a>
+    <button class="ib burger" id="burger" aria-label="Open menu" aria-expanded="false" aria-controls="menu"><svg class="ic" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+  </div>
+</div>
+</header>
+
+<main id="home">
+<!-- 2. HERO -->
+<section class="hero"><i class="blob b1" aria-hidden="true"></i><i class="blob b2" aria-hidden="true"></i><i class="blob b3" aria-hidden="true"></i><div class="wrap"><div class="card fl f1" aria-hidden="true">🎓 25K+ learners</div><div class="card fl f2" aria-hidden="true">💻 Learn to code</div><div class="card fl f3" aria-hidden="true">✅ 100% free</div><div class="card fl f4" aria-hidden="true">🚀 Start today</div>
+  <span class="pill">🇵🇰 Pakistan’s free learning hub</span>
+  <h1>Learn <span id="word">premium skills</span>. Completely free.</h1>
+  <p>High-quality courses for students, developers and freelancers. No fees, no catch. Just start learning and earning.</p>
+  <div class="card sbar" style="transform:none">
+    <input id="q" type="search" placeholder="Search courses, e.g. SEO, Fiverr, React…" aria-label="Search courses">
+    <button class="btn" id="go">Search</button>
+  </div>
+  <div class="chips" id="chips" aria-label="Popular categories"></div>
+  <div class="ctas"><a class="btn" href="#courses">Explore Courses</a><a class="btn o" href="#contact">Join Community</a></div>
+  <div class="stats">
+    <div class="card"><b data-n="120">0</b><small>Courses</small></div>
+    <div class="card"><b data-n="25000">0</b><small>Students</small></div>
+    <div class="card"><b data-n="8">0</b><small>Categories</small></div>
+  </div>
+</div></section>
+
+<!-- 3. TRUST STRIP -->
+<div class="trust"><div class="wrap">
+  <p>Trusted by students, developers &amp; freelancers</p>
+  <div>
+    <span><svg class="ic" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/></svg>Students</span>
+    <span><svg class="ic" viewBox="0 0 24 24"><path d="M16 18l6-6-6-6M8 6l-6 6 6 6"/></svg>Developers</span>
+    <span><svg class="ic" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>Freelancers</span>
+    <span><svg class="ic" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>Verified content</span>
+  </div>
+</div></div>
+
+<!-- 4. CATEGORIES -->
+<section id="categories"><div class="wrap">
+  <div class="sec-h rv"><h2>Explore by category</h2><p>Pick a path and start building skills that pay.</p></div>
+  <div class="grid cats" id="catGrid"></div>
+</div></section>
+
+<!-- 5. FEATURED COURSES -->
+<section id="courses" class="alt"><div class="wrap">
+  <div class="sec-h rv"><h2>Featured free courses</h2><p>Hand-picked, beginner-friendly and always up to date.</p></div>
+  <div class="tabs" id="tabs" role="tablist" aria-label="Filter by category"></div>
+  <div class="grid cs" id="courseGrid" aria-live="polite"></div>
+</div></section>
+
+<!-- 6. HOW IT WORKS -->
+<section><div class="wrap">
+  <div class="sec-h rv"><h2>How it works</h2><p>Three simple steps from curious to confident.</p></div>
+  <div class="grid steps">
+    <div class="card step rv"><div class="num">1</div><h3>Choose a course</h3><p>Browse categories or search for the exact skill you want.</p></div>
+    <div class="card step rv"><div class="num">2</div><h3>Learn at your pace</h3><p>Watch lessons anytime, on any device, as often as you like.</p></div>
+    <div class="card step rv"><div class="num">3</div><h3>Get results</h3><p>Apply your skills to land clients, jobs or your own projects.</p></div>
+  </div>
+</div></section>
+
+<!-- 7. WHY CHOOSE US -->
+<section id="about" class="alt"><div class="wrap">
+  <div class="sec-h rv"><h2>Why choose Arslan Courses</h2><p>Built by learners from Pakistan, for learners everywhere.</p></div>
+  <div class="grid why" id="whyGrid"></div>
+</div></section>
+
+<!-- 8. TESTIMONIALS (sample text, replace with real reviews) -->
+<section><div class="wrap">
+  <div class="sec-h rv"><h2>Loved by learners</h2><p>Stories from our growing community.</p></div>
+  <div class="grid tes" id="tesGrid"></div>
+</div></section>
+
+<!-- 9. FAQ -->
+<section class="alt"><div class="wrap">
+  <div class="sec-h rv"><h2>Frequently asked questions</h2></div>
+  <div class="faq" id="faq"></div>
+</div></section>
+
+<!-- 10. COMMUNITY CTA -->
+<section id="contact"><div class="wrap">
+  <div class="cta rv">
+    <h2>Join the learning community</h2>
+    <p>Get new free courses and updates straight to your inbox or chat group.</p>
+    <div class="nl"><input id="mail" type="email" placeholder="Your email address" aria-label="Email address"><button class="btn" id="sub">Subscribe</button></div>
+    <p id="msg" role="status"></p>
+    <div class="soc"><a href="#contact">WhatsApp</a><a href="#contact">Telegram</a></div>
+  </div>
+</div></section>
+</main>
+
+<!-- 11. FOOTER -->
+<footer><div class="wrap">
+  <div class="fg">
+    <div><a class="logo" href="#home"><i>A</i>ArslanCourses</a><p>Pakistan’s most trusted free learning hub for students, developers and freelancers.</p></div>
+    <div><h4>Explore</h4><ul><li><a href="#courses">Courses</a></li><li><a href="#categories">Categories</a></li><li><a href="#about">About</a></li></ul></div>
+    <div><h4>Support</h4><ul><li><a href="#contact">Contact</a></li><li><a href="#contact">Join Community</a></li></ul></div>
+    <div><h4>Follow</h4><div class="ss"><a href="#contact" aria-label="WhatsApp">WA</a><a href="#contact" aria-label="Telegram">TG</a><a href="#contact" aria-label="YouTube">YT</a><a href="#contact" aria-label="Facebook">FB</a></div></div>
+  </div>
+  <div class="copy">© 2026 Arslan Courses. All rights reserved.</div>
+</div></footer>
+
+<script>
+/* ===== EDIT YOUR DATA HERE ===== */
+const CATS=[
+ {n:'Web Development',i:'code'},{n:'Freelancing',i:'brief'},{n:'SEO',i:'search'},{n:'Graphic Design',i:'pen'},
+ {n:'Programming',i:'term'},{n:'AI Tools',i:'spark'},{n:'Digital Marketing',i:'trend'},{n:'Student Resources',i:'book'}
+];
+const COURSES=[
+ {t:'HTML, CSS & JavaScript Bootcamp',c:'Web Development',l:48,h:12,lv:'Beginner'},
+ {t:'Fiverr & Upwork Mastery',c:'Freelancing',l:32,h:8,lv:'Beginner'},
+ {t:'Complete SEO from Scratch',c:'SEO',l:40,h:10,lv:'Beginner'},
+ {t:'Logo & Brand Design with Canva',c:'Graphic Design',l:24,h:6,lv:'Beginner'},
+ {t:'Python Programming Essentials',c:'Programming',l:55,h:14,lv:'Beginner'},
+ {t:'ChatGPT & AI Tools for Income',c:'AI Tools',l:20,h:5,lv:'Beginner'},
+ {t:'Social Media Marketing Pro',c:'Digital Marketing',l:36,h:9,lv:'Intermediate'},
+ {t:'React for Modern Web Apps',c:'Web Development',l:44,h:11,lv:'Intermediate'},
+ {t:'Study Skills & Scholarship Guide',c:'Student Resources',l:16,h:4,lv:'Beginner'}
+];
+const WHY=[
+ {i:'gift',t:'100% free',d:'Every course is free. No hidden fees, ever.'},
+ {i:'bolt',t:'Updated content',d:'Fresh lessons that match today’s market.'},
+ {i:'seed',t:'Beginner-friendly',d:'Clear steps, simple language, no experience needed.'},
+ {i:'users',t:'Community support',d:'Ask questions and learn alongside others.'}
+];
+const TES=[
+ {q:'I learned web development here and landed my first client within two months.',n:'Ali R.',r:'Freelance developer, Lahore'},
+ {q:'The SEO course was clear and practical. My site traffic has doubled.',n:'Sana K.',r:'Blogger, Karachi'},
+ {q:'As a student, I could never afford paid courses. This changed everything.',n:'Hamza M.',r:'CS student, Multan'}
+];
+const FAQ=[
+ ['Are the courses really free?','Yes. Every course on Arslan Courses is free to access, with no payment required.'],
+ ['Do I need any experience?','No. Most courses start from the basics and are made for beginners.'],
+ ['Can I learn on my phone?','Absolutely. The site and lessons work on phones, tablets and computers.'],
+ ['How do I get new course updates?','Subscribe with your email or join our WhatsApp and Telegram community below.']
+];
+/* ===== ICONS (inline SVG) ===== */
+const P={code:'<path d="M16 18l6-6-6-6M8 6l-6 6 6 6"/>',brief:'<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>',search:'<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',pen:'<path d="M12 19l7-7 3 3-7 7zM18 13l-1.5-7.5L2 2l3.5 14.5L13 18z"/>',term:'<path d="M4 17l6-6-6-6M12 19h8"/>',spark:'<path d="M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/>',trend:'<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>',book:'<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/>',gift:'<rect x="3" y="8" width="18" height="4"/><path d="M12 8v13M19 12v9H5v-9M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/>',bolt:'<path d="M13 2L3 14h9l-1 8 10-12h-9z"/>',seed:'<path d="M12 22V10M12 10C12 6 9 4 4 4c0 5 2 8 8 6zM12 12c0-3 2-5 8-5 0 5-3 7-8 5z"/>',users:'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',cap:'<path d="M3 3l18 18"/>'};
+const ic=n=>'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">'+P[n]+'</svg>';
+const $=s=>document.querySelector(s);
+const iconOf=c=>(CATS.find(x=>x.n===c)||CATS[0]).i;
+const GR=['#16A34A,#0F766E','#15803D,#65A30D','#0D9488,#16A34A','#059669,#047857'];
+let cat='All',term='';
+
+/* Categories + hero chips + tabs */
+$('#catGrid').innerHTML=CATS.map(c=>`<div class="card cat rv" data-c="${c.n}" tabindex="0" role="button">${ic(c.i)}<div>${c.n}</div><small>${COURSES.filter(x=>x.c===c.n).length} courses</small></div>`).join('');
+$('#chips').innerHTML=CATS.slice(0,5).map(c=>`<button class="chip" data-c="${c.n}">${c.n}</button>`).join('');
+$('#tabs').innerHTML=['All',...CATS.map(c=>c.n)].map(c=>`<button class="chip${c==='All'?' on':''}" data-c="${c}" role="tab">${c}</button>`).join('');
+
+/* Courses: filter + live search */
+function render(){
+ const list=COURSES.filter(x=>(cat==='All'||x.c===cat)&&(x.t+' '+x.c).toLowerCase().includes(term));
+ $('#courseGrid').innerHTML=list.length?list.map((x,i)=>`<article class="card course" style="animation:up .6s ${i*70}ms backwards"><div class="th" style="background:linear-gradient(135deg,${GR[i%4]})">${ic(iconOf(x.c))}</div><div class="cb"><div class="row"><span class="tag">${x.c}</span><span class="free">FREE</span></div><h3>${x.t}</h3><div class="meta"><span>${x.l} lessons</span><span>${x.h} hrs</span><span>${x.lv}</span></div><a class="btn" href="#contact">Start Learning</a></div></article>`).join(''):'<p class="none">No courses found. Try another search.</p>';
+ document.querySelectorAll('#tabs .chip').forEach(b=>{const on=b.dataset.c===cat;b.classList.toggle('on',on);b.setAttribute('aria-selected',on)});
+}
+function pick(c){cat=c;render();$('#courses').scrollIntoView()}
+document.addEventListener('click',e=>{const el=e.target.closest('[data-c]');if(el)pick(el.dataset.c)});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList.contains('cat'))pick(e.target.dataset.c)});
+$('#q').addEventListener('input',e=>{term=e.target.value.trim().toLowerCase();render()});
+$('#go').onclick=()=>{cat='All';render();$('#courses').scrollIntoView()};
+$('#q').addEventListener('keydown',e=>{if(e.key==='Enter')$('#go').click()});
+$('#sbtn').onclick=e=>{e.preventDefault();$('#home').scrollIntoView();setTimeout(()=>$('#q').focus(),300)};
+
+/* Why, testimonials, FAQ */
+$('#whyGrid').innerHTML=WHY.map(w=>`<div class="card wh rv">${ic(w.i)}<h3>${w.t}</h3><p>${w.d}</p></div>`).join('');
+$('#tesGrid').innerHTML=TES.map(t=>`<figure class="card te rv" style="margin:0"><p>“${t.q}”</p><b>${t.n}</b><small>${t.r}</small></figure>`).join('');
+$('#faq').innerHTML=FAQ.map(f=>`<details class="card"><summary>${f[0]}</summary><p>${f[1]}</p></details>`).join('');
+
+/* Newsletter (demo only: connect to your own service) */
+$('#sub').onclick=()=>{const v=$('#mail').value.trim(),m=$('#msg');m.textContent=/^\S+@\S+\.\S+$/.test(v)?'Thanks! You’re on the list.':'Please enter a valid email address.'};
+
+/* Mobile menu */
+$('#burger').onclick=()=>{const o=$('#nav').classList.toggle('open');$('#burger').setAttribute('aria-expanded',o)};
+$('#menu').onclick=e=>{if(e.target.tagName==='A'){$('#nav').classList.remove('open');$('#burger').setAttribute('aria-expanded',false)}};
+
+/* Dark mode (saved if storage is available) */
+const root=document.documentElement;
+try{const s=localStorage.getItem('theme');if(s)root.dataset.theme=s}catch(e){}
+$('#theme').onclick=()=>{const d=root.dataset.theme?root.dataset.theme==='dark':matchMedia('(prefers-color-scheme:dark)').matches;root.dataset.theme=d?'light':'dark';try{localStorage.setItem('theme',root.dataset.theme)}catch(e){}};
+
+/* Scroll reveal */
+render();
+const io='IntersectionObserver' in window?new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){const t=e.target;t.classList.add('in');io.unobserve(t);setTimeout(()=>{t.classList.remove('rv','in');t.style.transitionDelay=''},1100)}}),{threshold:.12}):null;
+document.querySelectorAll('.rv').forEach((el,i)=>{el.style.transitionDelay=(i%4)*90+'ms';io?io.observe(el):el.classList.add('in')});
+
+/* Marquee, typewriter, progress bar, card spotlight */
+const tr=document.querySelector('.trust .wrap>div');tr.innerHTML=tr.innerHTML.repeat(4);
+const W=['premium skills','web development','freelancing','SEO','AI tools'],wd=$('#word');let wi=0,ci=W[0].length,del=true;
+function tw(){const w=W[wi];ci+=del?-1:1;wd.textContent=w.slice(0,ci);let t=del?40:85;if(!del&&ci===w.length){del=true;t=1400}else if(del&&ci===0){del=false;wi=(wi+1)%W.length;t=300}setTimeout(tw,t)}
+if(!matchMedia('(prefers-reduced-motion:reduce)').matches)setTimeout(tw,1800);
+addEventListener('scroll',()=>{$('#prog').style.width=scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight)*100+'%'},{passive:true});
+document.addEventListener('pointermove',e=>{const c=e.target.closest('.card');if(c){const r=c.getBoundingClientRect();c.style.setProperty('--mx',e.clientX-r.left+'px');c.style.setProperty('--my',e.clientY-r.top+'px')}});
+/* Counters */
+document.querySelectorAll('[data-n]').forEach(el=>{const n=+el.dataset.n;let k=0;const f=()=>{k=Math.min(n,k+Math.ceil(n/40));el.textContent=k.toLocaleString()+(k===n?'+':'');if(k<n)requestAnimationFrame(f)};f()});
+</script>
+</body>
+</html>

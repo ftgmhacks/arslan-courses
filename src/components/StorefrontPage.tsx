@@ -5,6 +5,8 @@ import {
   db,
   DEFAULT_POPUP_SETTINGS,
   DEFAULT_WHATSAPP_LINK,
+  DEFAULT_CATEGORIES,
+  DEFAULT_USERS_COUNT,
   MAX_COURSES_PER_PAGE,
   safeUrl,
   getCourseShareUrl,
@@ -16,8 +18,11 @@ import {
   fetchAllCoursesForSearch,
   fetchPopularStripEnabled,
   fetchPopularCourses,
+  fetchCategoriesConfig,
+  fetchUsersCount,
   type CourseItem,
   type PageConfig,
+  type CategoryItem,
   type PopupSettings,
 } from '../lib/firebase';
 import {
@@ -111,12 +116,20 @@ const CourseCard: React.FC<CourseCardProps> = ({ course, index, highlighted, onS
       </a>
 
       <div className="px-1.5 pb-1 flex flex-col flex-1">
-        <h3 className="font-display text-lg sm:text-xl font-black tracking-tight text-[#061f10] leading-snug mb-2 group-hover:text-[#099e4b] transition-colors">
+        {course.category && (
+          <div className="mb-1.5">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-emerald-100/80 text-[#099e4b] text-[11px] font-black">
+              <i className="fa-solid fa-tag text-[10px]" />
+              <span>{course.category}</span>
+            </span>
+          </div>
+        )}
+        <h3 className="font-display sf-title text-lg sm:text-xl font-black tracking-tight text-[#061f10] leading-snug mb-2 group-hover:text-[#099e4b] transition-colors">
           {course.title || 'Untitled Course'}
         </h3>
 
         {course.description && course.description.trim() !== '' && (
-          <p className="text-sm font-semibold text-zinc-600 leading-relaxed line-clamp-3 mb-5">
+          <p className="sf-muted text-sm font-semibold text-zinc-600 leading-relaxed line-clamp-3 mb-5">
             {course.description.trim()}
           </p>
         )}
@@ -163,6 +176,23 @@ export const StorefrontPage: React.FC = () => {
   const [popularEnabled, setPopularEnabled] = useState<boolean>(false);
   const [popularCourses, setPopularCourses] = useState<CourseItem[]>([]);
 
+  const [categories, setCategories] = useState<CategoryItem[]>(DEFAULT_CATEGORIES);
+  const [selectedCategory, setSelectedCategory] = useState<string>('All');
+  const [totalCoursesCount, setTotalCoursesCount] = useState<number | null>(null);
+  const [usersCount, setUsersCount] = useState<number>(DEFAULT_USERS_COUNT);
+
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    if (typeof window === 'undefined') return 'light';
+    try {
+      const saved = window.localStorage.getItem('theme');
+      if (saved === 'dark' || saved === 'light') return saved;
+    } catch {
+      // ignore
+    }
+    return 'light';
+  });
+  const [navMenuOpen, setNavMenuOpen] = useState<boolean>(false);
+
   const [popupSettings, setPopupSettings] = useState<PopupSettings>(DEFAULT_POPUP_SETTINGS);
   const [popupOpen, setPopupOpen] = useState<boolean>(false);
   const [showFabBubble, setShowFabBubble] = useState<boolean>(false);
@@ -174,10 +204,20 @@ export const StorefrontPage: React.FC = () => {
   const popupDismissedRef = useRef<boolean>(false);
 
   const coursesSectionRef = useRef<HTMLElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     document.title = 'Arslan Courses CV — Free Premium Courses | ArslanCourses.cv';
   }, []);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      window.localStorage.setItem('theme', theme);
+    } catch {
+      // ignore
+    }
+  }, [theme]);
 
   // Show message bubble above WhatsApp FAB after 10s, auto-hide after 5s
   useEffect(() => {
@@ -240,6 +280,12 @@ export const StorefrontPage: React.FC = () => {
         if (typeof data.popularStripEnabled === 'boolean') {
           setPopularEnabled(data.popularStripEnabled);
         }
+        if (Array.isArray(data.categories) && data.categories.length > 0) {
+          setCategories(data.categories);
+        }
+        if (typeof data.usersCount === 'number') {
+          setUsersCount(data.usersCount);
+        }
       },
       (err) => {
         console.warn('Popup settings listener warning:', err);
@@ -255,6 +301,30 @@ export const StorefrontPage: React.FC = () => {
       },
       () => {
         // Ignore if settings/popular doc doesn't exist or rules restrict it
+      }
+    );
+
+    const unsubCategoriesSettings = onSnapshot(
+      doc(db, 'settings', 'categories'),
+      (snap) => {
+        if (snap.exists() && Array.isArray(snap.data()?.items) && snap.data()!.items.length > 0) {
+          setCategories(snap.data()!.items);
+        }
+      },
+      () => {
+        // Ignore if rules restrict settings/categories
+      }
+    );
+
+    const unsubStatsSettings = onSnapshot(
+      doc(db, 'settings', 'stats'),
+      (snap) => {
+        if (snap.exists() && typeof snap.data()?.usersCount === 'number') {
+          setUsersCount(snap.data()!.usersCount);
+        }
+      },
+      () => {
+        // Ignore if rules restrict settings/stats
       }
     );
 
@@ -276,11 +346,13 @@ export const StorefrontPage: React.FC = () => {
       active = false;
       unsubPopup();
       unsubPopularSettings();
+      unsubCategoriesSettings();
+      unsubStatsSettings();
       unsubPopularCourses();
     };
   }, []);
 
-  // Load configured pages, silent count for pagination, and Popular Courses strip
+  // Load configured pages, stats, categories, and Popular Courses strip
   useEffect(() => {
     let active = true;
 
@@ -290,6 +362,8 @@ export const StorefrontPage: React.FC = () => {
         fetchPagesConfig(),
         fetchPopularStripEnabled(),
         fetchPopularCourses(),
+        fetchCategoriesConfig(),
+        fetchUsersCount(),
       ]);
       if (!active) return;
 
@@ -298,7 +372,14 @@ export const StorefrontPage: React.FC = () => {
         results[1].status === 'fulfilled' ? results[1].value : [{ number: 1, title: 'Page 1' }];
       const isPopEnabled = results[2].status === 'fulfilled' ? results[2].value : true;
       const popList = results[3].status === 'fulfilled' ? results[3].value : [];
+      const loadedCategories =
+        results[4].status === 'fulfilled' ? results[4].value : DEFAULT_CATEGORIES;
+      const loadedUsersCount =
+        results[5].status === 'fulfilled' ? results[5].value : DEFAULT_USERS_COUNT;
 
+      setTotalCoursesCount(count);
+      setCategories(loadedCategories);
+      setUsersCount(loadedUsersCount);
       setPopularEnabled(isPopEnabled);
       if (popList.length > 0) {
         setPopularCourses(popList);
@@ -405,10 +486,11 @@ export const StorefrontPage: React.FC = () => {
     };
   }, []);
 
-  // Lazy-load all courses only when searching
+  // Lazy-load all courses when searching or filtering by category
   useEffect(() => {
     const q = searchQuery.trim();
-    if (!q || searchCache !== null) return;
+    const needsAll = Boolean(q) || selectedCategory !== 'All';
+    if (!needsAll || searchCache !== null) return;
 
     let active = true;
     setSearchLoading(true);
@@ -427,12 +509,13 @@ export const StorefrontPage: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [searchQuery, searchCache]);
+  }, [searchQuery, selectedCategory, searchCache]);
 
   const trimmedQuery = searchQuery.trim().toLowerCase();
+  const isFilteredView = Boolean(trimmedQuery) || selectedCategory !== 'All';
 
   const displayedCourses = useMemo(() => {
-    if (!trimmedQuery) {
+    if (!isFilteredView) {
       if (pinnedDeepLinkCourse && !pageCourses.some((c) => c.id === pinnedDeepLinkCourse.id)) {
         return [pinnedDeepLinkCourse, ...pageCourses];
       }
@@ -440,11 +523,17 @@ export const StorefrontPage: React.FC = () => {
     }
     const pool = searchCache ?? pageCourses;
     return pool.filter((c) => {
+      if (selectedCategory !== 'All') {
+        const catVal = (c.category || '').trim().toLowerCase();
+        if (catVal !== selectedCategory.toLowerCase()) return false;
+      }
+      if (!trimmedQuery) return true;
       const t = (c.title || '').toLowerCase();
       const d = (c.description || '').toLowerCase();
-      return t.includes(trimmedQuery) || d.includes(trimmedQuery);
+      const cat = (c.category || '').toLowerCase();
+      return t.includes(trimmedQuery) || d.includes(trimmedQuery) || cat.includes(trimmedQuery);
     });
-  }, [trimmedQuery, pageCourses, searchCache, pinnedDeepLinkCourse]);
+  }, [isFilteredView, trimmedQuery, selectedCategory, pageCourses, searchCache, pinnedDeepLinkCourse]);
 
   // Smoothly scroll directly to the shared course once it renders in DOM
   useEffect(() => {
@@ -530,7 +619,7 @@ export const StorefrontPage: React.FC = () => {
   const hasNextPage = activePageIndex >= 0 && activePageIndex < pages.length - 1;
 
   return (
-    <div className="min-h-screen flex flex-col relative bg-[#f3f7f4] bg-grid-dots text-[#061f10]">
+    <div id="top-home" className="storefront-shell min-h-screen flex flex-col relative bg-[#f3f7f4] bg-grid-dots text-[#061f10] transition-colors duration-300">
       {/* Ambient Background Glow */}
       <div
         aria-hidden="true"
@@ -548,9 +637,9 @@ export const StorefrontPage: React.FC = () => {
         />
       </div>
 
-      {/* Larger Extended Header with Arslan.png */}
+      {/* Larger Extended Header with Arslan.png + Theme, Search & Navigation Buttons */}
       <header className="sticky top-0 z-40 glass-header">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2 sm:py-2.5 flex items-center justify-between gap-3">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2 sm:py-2.5 flex items-center justify-between gap-2.5 relative">
           <a
             href="/"
             className="flex-1 min-w-0 flex items-center focus-visible:outline-none rounded-xl"
@@ -558,23 +647,96 @@ export const StorefrontPage: React.FC = () => {
             <img
               src="/assets/aistudio/arslan_520ea747.png"
               alt="Arslan Courses"
-              className="w-[235px] sm:w-[340px] md:w-[430px] lg:w-[480px] h-auto max-h-24 object-contain object-left"
+              className="w-[200px] sm:w-[330px] md:w-[420px] lg:w-[470px] h-auto max-h-24 object-contain object-left"
             />
           </a>
 
-          <div className="flex items-center gap-2.5 shrink-0">
-            <a
-              href={whatsappHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="WhatsApp Channel"
-              className="hidden sm:inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#099e4b] text-white text-xs sm:text-sm font-black hover:bg-[#061f10] transition-all shadow-sm whitespace-nowrap"
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              title={theme === 'dark' ? 'Light Mode' : 'Dark Mode'}
+              className="sf-icon-btn w-10 h-10 rounded-xl bg-white border border-emerald-200 text-[#061f10] flex items-center justify-center hover:bg-[#099e4b] hover:text-white hover:border-[#099e4b] transition-all shadow-sm cursor-pointer"
             >
-              <i className="fa-brands fa-whatsapp text-base" />
-              <span>Channel</span>
-            </a>
-            <PWAInstallHeaderButton />
+              <i className={`fa-solid ${theme === 'dark' ? 'fa-sun' : 'fa-moon'} text-sm`} />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                searchInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                window.setTimeout(() => searchInputRef.current?.focus(), 320);
+              }}
+              aria-label="Search courses"
+              title="Search Courses"
+              className="sf-icon-btn w-10 h-10 rounded-xl bg-white border border-emerald-200 text-[#061f10] flex items-center justify-center hover:bg-[#099e4b] hover:text-white hover:border-[#099e4b] transition-all shadow-sm cursor-pointer"
+            >
+              <i className="fa-solid fa-magnifying-glass text-sm" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setNavMenuOpen((v) => !v)}
+              aria-label="Open navigation menu"
+              aria-expanded={navMenuOpen}
+              title="Navigation Menu"
+              className="sf-icon-btn w-10 h-10 rounded-xl bg-white border border-emerald-200 text-[#061f10] flex items-center justify-center hover:bg-[#099e4b] hover:text-white hover:border-[#099e4b] transition-all shadow-sm cursor-pointer"
+            >
+              <i className={`fa-solid ${navMenuOpen ? 'fa-xmark' : 'fa-bars'} text-base`} />
+            </button>
           </div>
+
+          <AnimatePresence>
+            {navMenuOpen && (
+              <motion.nav
+                initial={{ opacity: 0, y: -10, scale: 0.97 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -10, scale: 0.97 }}
+                transition={{ duration: 0.18 }}
+                aria-label="Website Sections"
+                className="absolute right-3 sm:right-6 top-full mt-2 w-72 rounded-3xl glass-surface p-4 shadow-2xl border-2 border-emerald-200/80 z-50"
+              >
+                <div className="grid gap-1 mb-3">
+                  {[
+                    { href: '#top-home', label: 'Home', icon: 'fa-solid fa-house' },
+                    { href: '#categories', label: 'Categories', icon: 'fa-solid fa-layer-group' },
+                    { href: '#courses-section', label: 'All Courses', icon: 'fa-solid fa-graduation-cap' },
+                    { href: '#why-choose', label: 'Why Choose Us', icon: 'fa-solid fa-shield-halved' },
+                    { href: '#how-it-works', label: 'How It Works', icon: 'fa-solid fa-list-check' },
+                    { href: '#reviews', label: 'Loved By Learners', icon: 'fa-solid fa-comments' },
+                    { href: '#faq', label: 'FAQ', icon: 'fa-solid fa-circle-question' },
+                  ].map((item) => (
+                    <a
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setNavMenuOpen(false)}
+                      className="sf-title flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-extrabold text-[#061f10] hover:bg-emerald-500/15 hover:text-[#099e4b] transition-colors"
+                    >
+                      <i className={`${item.icon} w-4 text-center text-[#099e4b]`} />
+                      <span>{item.label}</span>
+                    </a>
+                  ))}
+                </div>
+
+                <div className="pt-3 border-t border-emerald-500/20 flex flex-col gap-2">
+                  <a
+                    href={whatsappHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => setNavMenuOpen(false)}
+                    className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#099e4b] text-white text-xs sm:text-sm font-black hover:bg-[#061f10] transition-all shadow-sm"
+                  >
+                    <i className="fa-brands fa-whatsapp text-base" />
+                    <span>Join WhatsApp Channel</span>
+                  </a>
+                  <div className="flex justify-center [&>button]:w-full [&>button]:justify-center">
+                    <PWAInstallHeaderButton />
+                  </div>
+                </div>
+              </motion.nav>
+            )}
+          </AnimatePresence>
         </div>
       </header>
 
@@ -589,14 +751,14 @@ export const StorefrontPage: React.FC = () => {
           <p
             dir="rtl"
             lang="ur"
-            className="font-urdu text-2xl sm:text-3xl md:text-4xl font-bold text-[#061f10] leading-[2.35]"
+            className="font-urdu sf-title text-2xl sm:text-3xl md:text-4xl font-bold text-[#061f10] leading-[2.35]"
           >
             بِسْمِ ٱللَّٰهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ
           </p>
         </motion.div>
       </div>
 
-      {/* Clean Open Bold Typography Hero (No Black/Green Box Container!) */}
+      {/* Clean Open Bold Typography Hero + Live Stats */}
       <section className="max-w-6xl w-full mx-auto px-4 sm:px-6 pt-7 pb-5 text-center">
         <motion.div
           initial={{ opacity: 0, y: 14 }}
@@ -609,14 +771,83 @@ export const StorefrontPage: React.FC = () => {
             <i className="fa-solid fa-circle-check text-sky-500" />
           </div>
 
-          <h1 className="font-display text-4xl sm:text-5xl md:text-6xl lg:text-[64px] font-black tracking-tight text-[#061f10] leading-[1.06] max-w-4xl mx-auto text-balance mb-4">
+          <h1 className="font-display sf-title text-4xl sm:text-5xl md:text-6xl lg:text-[64px] font-black tracking-tight text-[#061f10] leading-[1.06] max-w-4xl mx-auto text-balance mb-4">
             Explore <span className="grad-text-dark">Free</span> Premium Courses
           </h1>
 
-          <p className="text-sm sm:text-base md:text-lg font-semibold text-zinc-700 max-w-2xl mx-auto leading-relaxed">
+          <p className="sf-muted text-sm sm:text-base md:text-lg font-semibold text-zinc-700 max-w-2xl mx-auto leading-relaxed">
             Welcome to Free Premium Courses | Arslan Pakistan&apos;s Most Trusted Learning Hub! We
             provide High-Quality Educational Resources for Students, Developers &amp; Freelancers.
           </p>
+
+          {/* 3-Card Live Stats Row Below Title */}
+          <div className="grid grid-cols-3 gap-3 sm:gap-4 max-w-2xl mx-auto mt-7">
+            <div className="glass-surface rounded-2xl py-3.5 px-2 sm:px-4">
+              <b className="block font-display text-2xl sm:text-3xl font-black text-[#099e4b] tabular-nums">
+                {totalCoursesCount !== null ? `${totalCoursesCount.toLocaleString()}+` : '...'}
+              </b>
+              <small className="sf-muted text-xs sm:text-sm font-extrabold text-zinc-600">
+                Courses
+              </small>
+            </div>
+            <div className="glass-surface rounded-2xl py-3.5 px-2 sm:px-4">
+              <b className="block font-display text-2xl sm:text-3xl font-black text-[#099e4b] tabular-nums">
+                {usersCount.toLocaleString()}+
+              </b>
+              <small className="sf-muted text-xs sm:text-sm font-extrabold text-zinc-600">
+                Users
+              </small>
+            </div>
+            <div className="glass-surface rounded-2xl py-3.5 px-2 sm:px-4">
+              <b className="block font-display text-2xl sm:text-3xl font-black text-[#099e4b] tabular-nums">
+                {categories.length}
+              </b>
+              <small className="sf-muted text-xs sm:text-sm font-extrabold text-zinc-600">
+                Categories
+              </small>
+            </div>
+          </div>
+        </motion.div>
+      </section>
+
+      {/* Modernized Search Bar */}
+      <section className="max-w-6xl w-full mx-auto px-4 sm:px-6 pt-2 pb-5">
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+          className="max-w-2xl mx-auto"
+        >
+          <div className="sf-search-box relative flex items-center rounded-2xl bg-white/95 backdrop-blur-xl p-1.5 border-2 border-emerald-200/80 shadow-[0_18px_45px_-16px_rgba(6,31,16,0.18)] focus-within:border-[#099e4b] focus-within:ring-4 focus-within:ring-emerald-500/20 transition-all">
+            <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[#061f10] to-[#0c331c] text-[#3ee88a] flex items-center justify-center shrink-0 shadow-sm">
+              <i className="fa-solid fa-magnifying-glass text-base" />
+            </div>
+            <input
+              id="store-search-input"
+              ref={searchInputRef}
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search premium courses, skills, or topics..."
+              aria-label="Search courses"
+              className="w-full bg-transparent py-2.5 px-3.5 text-sm sm:text-base font-bold text-[#061f10] placeholder:text-zinc-400 placeholder:font-semibold focus:outline-none"
+            />
+            {searchQuery ? (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Clear search"
+                className="w-10 h-10 rounded-xl flex items-center justify-center text-zinc-500 hover:text-zinc-950 hover:bg-zinc-100 transition-colors cursor-pointer shrink-0"
+              >
+                <i className="fa-solid fa-xmark text-base" />
+              </button>
+            ) : (
+              <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 mr-1 rounded-xl bg-emerald-50 text-[#099e4b] text-xs font-extrabold whitespace-nowrap">
+                <i className="fa-solid fa-bolt text-[11px]" />
+                <span>Fast Search</span>
+              </span>
+            )}
+          </div>
         </motion.div>
       </section>
 
@@ -699,62 +930,71 @@ export const StorefrontPage: React.FC = () => {
         </section>
       )}
 
-      {/* Modernized Search Bar */}
-      <section className="max-w-6xl w-full mx-auto px-4 sm:px-6 pt-2 pb-7">
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-          className="max-w-2xl mx-auto"
-        >
-          <div className="relative flex items-center rounded-2xl bg-white/95 backdrop-blur-xl p-1.5 border-2 border-emerald-200/80 shadow-[0_18px_45px_-16px_rgba(6,31,16,0.18)] focus-within:border-[#099e4b] focus-within:ring-4 focus-within:ring-emerald-500/20 transition-all">
-            <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[#061f10] to-[#0c331c] text-[#3ee88a] flex items-center justify-center shrink-0 shadow-sm">
-              <i className="fa-solid fa-magnifying-glass text-base" />
-            </div>
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search premium courses, skills, or topics..."
-              aria-label="Search courses"
-              className="w-full bg-transparent py-2.5 px-3.5 text-sm sm:text-base font-bold text-[#061f10] placeholder:text-zinc-400 placeholder:font-semibold focus:outline-none"
-            />
-            {searchQuery ? (
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                aria-label="Clear search"
-                className="w-10 h-10 rounded-xl flex items-center justify-center text-zinc-500 hover:text-zinc-950 hover:bg-zinc-100 transition-colors cursor-pointer shrink-0"
-              >
-                <i className="fa-solid fa-xmark text-base" />
-              </button>
-            ) : (
-              <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 mr-1 rounded-xl bg-emerald-50 text-[#099e4b] text-xs font-extrabold whitespace-nowrap">
-                <i className="fa-solid fa-bolt text-[11px]" />
-                <span>Fast Search</span>
-              </span>
-            )}
-          </div>
-        </motion.div>
-      </section>
-
       {/* Main Courses Section */}
       <main
         id="courses-section"
         ref={coursesSectionRef}
-        className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-1 pb-20"
+        className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-2 pb-16"
       >
-        {trimmedQuery && (
+        {/* Categories Filter Bar */}
+        {categories.length > 0 && (
+          <section id="categories" aria-label="Course Categories" className="mb-6">
+            <div className="flex items-center gap-2 overflow-x-auto pb-2">
+              <button
+                type="button"
+                onClick={() => setSelectedCategory('All')}
+                className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-black whitespace-nowrap transition-all cursor-pointer ${
+                  selectedCategory === 'All'
+                    ? 'bg-[#099e4b] text-white shadow-md shadow-emerald-600/25'
+                    : 'glass-surface sf-title text-[#061f10] hover:border-[#099e4b] hover:text-[#099e4b]'
+                }`}
+              >
+                <i className="fa-solid fa-border-all text-xs" />
+                <span>All Courses</span>
+              </button>
+              {categories.map((cat) => {
+                const active = selectedCategory.toLowerCase() === cat.name.toLowerCase();
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setSelectedCategory(cat.name)}
+                    className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-black whitespace-nowrap transition-all cursor-pointer ${
+                      active
+                        ? 'bg-[#099e4b] text-white shadow-md shadow-emerald-600/25'
+                        : 'glass-surface sf-title text-[#061f10] hover:border-[#099e4b] hover:text-[#099e4b]'
+                    }`}
+                  >
+                    <i className={`${cat.icon || 'fa-solid fa-folder-open'} text-xs`} />
+                    <span>{cat.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {isFilteredView && (
           <div className="mb-5 flex items-center justify-between">
-            <h2 className="font-display text-lg sm:text-xl font-black text-[#061f10]">
+            <h2 className="font-display sf-title text-lg sm:text-xl font-black text-[#061f10]">
               <i className="fa-solid fa-filter text-[#099e4b] mr-2" />
-              Search Results ({displayedCourses.length})
+              {selectedCategory !== 'All' ? `${selectedCategory} ` : 'Search Results '}
+              ({displayedCourses.length})
             </h2>
+            {selectedCategory !== 'All' && (
+              <button
+                type="button"
+                onClick={() => setSelectedCategory('All')}
+                className="text-xs font-black text-[#099e4b] hover:underline cursor-pointer"
+              >
+                Show All
+              </button>
+            )}
           </div>
         )}
 
         {/* Courses Grid / Blank Card Skeletons / Empty & Error States */}
-        {loading || (trimmedQuery && searchLoading) ? (
+        {loading || (isFilteredView && searchLoading) ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {Array.from({ length: SKELETON_COUNT }).map((_, i) => (
               <CourseSkeletonCard key={i} />
@@ -803,14 +1043,14 @@ export const StorefrontPage: React.FC = () => {
         )}
 
         {/* Clean Page Numbers & Next/Prev Arrows Under Courses */}
-        {!trimmedQuery && pages.length > 1 && (
+        {!isFilteredView && pages.length > 1 && (
           <div className="mt-12 flex flex-wrap items-center justify-center gap-2.5">
             {hasPrevPage && (
               <button
                 type="button"
                 onClick={() => handleSelectPage(pages[activePageIndex - 1].number)}
                 aria-label="Previous Page"
-                className="inline-flex items-center justify-center w-11 h-11 rounded-2xl glass-surface text-[#061f10] font-black hover:bg-[#061f10] hover:text-white transition-all cursor-pointer shadow-sm"
+                className="inline-flex items-center justify-center w-11 h-11 rounded-2xl glass-surface sf-title text-[#061f10] font-black hover:bg-[#061f10] hover:text-white transition-all cursor-pointer shadow-sm"
               >
                 <i className="fa-solid fa-arrow-left" />
               </button>
@@ -826,7 +1066,7 @@ export const StorefrontPage: React.FC = () => {
                   className={`min-w-[44px] h-11 px-3.5 rounded-2xl text-sm font-black tabular-nums transition-all cursor-pointer ${
                     active
                       ? 'bg-[#099e4b] text-white shadow-lg shadow-emerald-600/30 scale-105'
-                      : 'glass-surface text-[#061f10] hover:border-[#099e4b] hover:text-[#099e4b]'
+                      : 'glass-surface sf-title text-[#061f10] hover:border-[#099e4b] hover:text-[#099e4b]'
                   }`}
                 >
                   {p.number}
@@ -847,6 +1087,191 @@ export const StorefrontPage: React.FC = () => {
             )}
           </div>
         )}
+
+        {/* Section: Why choose Arslan Courses */}
+        <section id="why-choose" className="mt-20">
+          <div className="text-center mb-8">
+            <h2 className="font-display sf-title text-2xl sm:text-3xl md:text-4xl font-black text-[#061f10] tracking-tight">
+              Why choose Arslan Courses
+            </h2>
+            <p className="sf-muted text-sm sm:text-base font-semibold text-zinc-600 mt-2 max-w-xl mx-auto">
+              Built by learners from Pakistan, for learners everywhere.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            {[
+              {
+                icon: 'fa-solid fa-gift',
+                title: '100% free',
+                desc: 'Every course is free. No hidden fees, ever.',
+              },
+              {
+                icon: 'fa-solid fa-bolt',
+                title: 'Updated content',
+                desc: 'Fresh lessons that match today’s market.',
+              },
+              {
+                icon: 'fa-solid fa-seedling',
+                title: 'Beginner-friendly',
+                desc: 'Clear steps, simple language, no experience needed.',
+              },
+              {
+                icon: 'fa-solid fa-users',
+                title: 'Community support',
+                desc: 'Ask questions and learn alongside others.',
+              },
+            ].map((item) => (
+              <div
+                key={item.title}
+                className="glass-surface rounded-3xl p-6 transition-transform duration-200 hover:-translate-y-1"
+              >
+                <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-[#099e4b] flex items-center justify-center mb-4 text-xl">
+                  <i className={item.icon} />
+                </div>
+                <h3 className="font-display sf-title text-lg font-black text-[#061f10] mb-1.5">
+                  {item.title}
+                </h3>
+                <p className="sf-muted text-sm font-semibold text-zinc-600 leading-relaxed">
+                  {item.desc}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Section: How it works */}
+        <section id="how-it-works" className="mt-18">
+          <div className="text-center mb-8">
+            <h2 className="font-display sf-title text-2xl sm:text-3xl md:text-4xl font-black text-[#061f10] tracking-tight">
+              How it works
+            </h2>
+            <p className="sf-muted text-sm sm:text-base font-semibold text-zinc-600 mt-2 max-w-xl mx-auto">
+              Three simple steps from curious to confident.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            {[
+              {
+                num: '1',
+                title: 'Choose a course',
+                desc: 'Browse categories or search for the exact skill you want.',
+              },
+              {
+                num: '2',
+                title: 'Learn at your pace',
+                desc: 'Watch lessons anytime, on any device, as often as you like.',
+              },
+              {
+                num: '3',
+                title: 'Get results',
+                desc: 'Apply your skills to land clients, jobs or your own projects.',
+              },
+            ].map((step) => (
+              <div
+                key={step.num}
+                className="glass-surface rounded-3xl p-6 transition-transform duration-200 hover:-translate-y-1"
+              >
+                <div className="w-11 h-11 rounded-full bg-[#099e4b] text-white font-display font-black text-lg flex items-center justify-center mb-4 shadow-md shadow-emerald-600/25">
+                  {step.num}
+                </div>
+                <h3 className="font-display sf-title text-lg font-black text-[#061f10] mb-1.5">
+                  {step.title}
+                </h3>
+                <p className="sf-muted text-sm font-semibold text-zinc-600 leading-relaxed">
+                  {step.desc}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Section: Loved by learners */}
+        <section id="reviews" className="mt-18">
+          <div className="text-center mb-8">
+            <h2 className="font-display sf-title text-2xl sm:text-3xl md:text-4xl font-black text-[#061f10] tracking-tight">
+              Loved by learners
+            </h2>
+            <p className="sf-muted text-sm sm:text-base font-semibold text-zinc-600 mt-2 max-w-xl mx-auto">
+              Stories from our growing community.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            {[
+              {
+                quote: 'I learned web development here and landed my first client within two months.',
+                name: 'Ali R.',
+                role: 'Freelance developer, Lahore',
+              },
+              {
+                quote: 'The SEO course was clear and practical. My site traffic has doubled.',
+                name: 'Sana K.',
+                role: 'Blogger, Karachi',
+              },
+              {
+                quote: 'As a student, I could never afford paid courses. This changed everything.',
+                name: 'Hamza M.',
+                role: 'CS student, Multan',
+              },
+            ].map((item) => (
+              <figure
+                key={item.name}
+                className="glass-surface rounded-3xl p-6 flex flex-col justify-between transition-transform duration-200 hover:-translate-y-1"
+              >
+                <p className="sf-title text-sm sm:text-base font-bold text-[#061f10] leading-relaxed mb-4">
+                  &ldquo;{item.quote}&rdquo;
+                </p>
+                <div>
+                  <b className="block font-display sf-title text-sm font-black text-[#099e4b]">
+                    {item.name}
+                  </b>
+                  <small className="sf-muted text-xs font-bold text-zinc-500">{item.role}</small>
+                </div>
+              </figure>
+            ))}
+          </div>
+        </section>
+
+        {/* Section: Frequently asked questions */}
+        <section id="faq" className="mt-18">
+          <div className="text-center mb-8">
+            <h2 className="font-display sf-title text-2xl sm:text-3xl md:text-4xl font-black text-[#061f10] tracking-tight">
+              Frequently asked questions
+            </h2>
+          </div>
+          <div className="max-w-3xl mx-auto space-y-3">
+            {[
+              {
+                q: 'Are the courses really free?',
+                a: 'Yes. Every course on Arslan Courses is free to access, with no payment required.',
+              },
+              {
+                q: 'Do I need any experience?',
+                a: 'No. Most courses start from the basics and are made for beginners.',
+              },
+              {
+                q: 'Can I learn on my phone?',
+                a: 'Absolutely. The site and lessons work on phones, tablets and computers.',
+              },
+              {
+                q: 'How do I get new course updates?',
+                a: 'Join our WhatsApp Channel for instant updates whenever new free courses are uploaded.',
+              },
+            ].map((item) => (
+              <details
+                key={item.q}
+                className="group glass-surface rounded-2xl px-5 py-1 transition-all"
+              >
+                <summary className="sf-title flex items-center justify-between gap-4 py-4 font-display text-sm sm:text-base font-black text-[#061f10] cursor-pointer list-none">
+                  <span>{item.q}</span>
+                  <i className="fa-solid fa-plus text-[#099e4b] transition-transform duration-200 group-open:rotate-45" />
+                </summary>
+                <p className="sf-muted pb-4 text-sm font-semibold text-zinc-600 leading-relaxed">
+                  {item.a}
+                </p>
+              </details>
+            ))}
+          </div>
+        </section>
       </main>
 
       {/* Modern Footer Featuring 3D Orbiting Course Animation */}
